@@ -1,0 +1,6 @@
+{
+  "name": "SATARK",
+  "description": "Smart Personal Safety and Emergency Response system featuring risk-aware route guidance, community danger reporting, verified assistance locations, automated SOS workflow, and Gemini-powered safety intelligence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

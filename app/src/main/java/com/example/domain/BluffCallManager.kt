@@ -1,0 +1,236 @@
+package com.example.domain
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class BluffConversationScript(
+    val id: String,
+    val profileName: String,
+    val relation: String,
+    val phoneFormatted: String,
+    val lines: List<String>
+)
+
+class BluffCallManager(
+    private val context: Context,
+    private val scope: CoroutineScope
+) {
+
+    private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+        vibratorManager?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    }
+
+    private var toneGenerator: ToneGenerator? = null
+    private var ringingJob: Job? = null
+    private var scheduledCallJob: Job? = null
+
+    private val _isScheduled = MutableStateFlow(false)
+    val isScheduled: StateFlow<Boolean> = _isScheduled.asStateFlow()
+
+    private val _secondsUntilCall = MutableStateFlow(0)
+    val secondsUntilCall: StateFlow<Int> = _secondsUntilCall.asStateFlow()
+
+    private val _isCallIncoming = MutableStateFlow(false)
+    val isCallIncoming: StateFlow<Boolean> = _isCallIncoming.asStateFlow()
+
+    private val _isCallAnswered = MutableStateFlow(false)
+    val isCallAnswered: StateFlow<Boolean> = _isCallAnswered.asStateFlow()
+
+    private val _activeScript = MutableStateFlow(getDefaultScript("Dad (Family)"))
+    val activeScript: StateFlow<BluffConversationScript> = _activeScript.asStateFlow()
+
+    private val _currentScriptIndex = MutableStateFlow(0)
+    val currentScriptIndex: StateFlow<Int> = _currentScriptIndex.asStateFlow()
+
+    private val _callDurationSeconds = MutableStateFlow(0)
+    val callDurationSeconds: StateFlow<Int> = _callDurationSeconds.asStateFlow()
+
+    private var callTimerJob: Job? = null
+
+    val availableScripts: List<BluffConversationScript> = listOf(
+        getDefaultScript("Dad (Family)", "Parent"),
+        getDefaultScript("Mom (Home)", "Parent"),
+        getDefaultScript("Ayush (Friend / Car Waiting)", "Friend"),
+        getDefaultScript("Inspector Sharma (Patrol PCR)", "Police Control")
+    )
+
+    fun selectScript(script: BluffConversationScript) {
+        _activeScript.value = script
+        _currentScriptIndex.value = 0
+    }
+
+    fun scheduleCall(delaySeconds: Int) {
+        scheduleBluffCall(delaySeconds, _activeScript.value.profileName, _activeScript.value.relation)
+    }
+
+    fun scheduleBluffCall(
+        delaySeconds: Int,
+        callerName: String = "Dad (Family)",
+        relation: String = "Parent"
+    ) {
+        cancelScheduled()
+        _activeScript.value = getDefaultScript(callerName, relation)
+        _currentScriptIndex.value = 0
+        _callDurationSeconds.value = 0
+
+        if (delaySeconds <= 0) {
+            triggerIncomingCall()
+            return
+        }
+
+        _isScheduled.value = true
+        _secondsUntilCall.value = delaySeconds
+
+        scheduledCallJob = scope.launch {
+            for (i in delaySeconds downTo 1) {
+                _secondsUntilCall.value = i
+                delay(1000)
+            }
+            _isScheduled.value = false
+            triggerIncomingCall()
+        }
+    }
+
+    fun triggerIncomingCall() {
+        _isCallIncoming.value = true
+        _isCallAnswered.value = false
+        _currentScriptIndex.value = 0
+        _callDurationSeconds.value = 0
+        startRingtoneAndVibration()
+    }
+
+    fun answerCall() {
+        stopRingtoneAndVibration()
+        _isCallIncoming.value = false
+        _isCallAnswered.value = true
+        _callDurationSeconds.value = 0
+
+        // Start call duration timer
+        callTimerJob?.cancel()
+        callTimerJob = scope.launch {
+            while (_isCallAnswered.value) {
+                delay(1000)
+                _callDurationSeconds.value++
+            }
+        }
+    }
+
+    fun advanceScript() {
+        val total = _activeScript.value.lines.size
+        if (_currentScriptIndex.value < total - 1) {
+            _currentScriptIndex.value++
+        }
+    }
+
+    fun endCall() {
+        stopRingtoneAndVibration()
+        callTimerJob?.cancel()
+        _isCallIncoming.value = false
+        _isCallAnswered.value = false
+        _callDurationSeconds.value = 0
+        _currentScriptIndex.value = 0
+    }
+
+    fun cancelScheduled() {
+        scheduledCallJob?.cancel()
+        _isScheduled.value = false
+        _secondsUntilCall.value = 0
+    }
+
+    private fun startRingtoneAndVibration() {
+        ringingJob?.cancel()
+        ringingJob = scope.launch {
+            try {
+                toneGenerator = ToneGenerator(AudioManager.STREAM_RING, 75)
+            } catch (e: Exception) {
+                toneGenerator = null
+            }
+
+            val vibrationPattern = longArrayOf(0, 1000, 800, 1000, 800)
+
+            while (_isCallIncoming.value) {
+                try {
+                    toneGenerator?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 900)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator?.vibrate(VibrationEffect.createWaveform(vibrationPattern, -1))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator?.vibrate(vibrationPattern, -1)
+                    }
+                } catch (e: Exception) {
+                    // Ignore sound errors
+                }
+                delay(2000)
+            }
+        }
+    }
+
+    private fun stopRingtoneAndVibration() {
+        ringingJob?.cancel()
+        ringingJob = null
+        try {
+            toneGenerator?.stopTone()
+            toneGenerator?.release()
+        } catch (e: Exception) {
+            // Ignore
+        }
+        toneGenerator = null
+        vibrator?.cancel()
+    }
+
+    private fun getDefaultScript(name: String, relation: String = "Family"): BluffConversationScript {
+        val lines = when {
+            name.contains("Mom", ignoreCase = true) -> listOf(
+                "Beta, where have you reached? Did you leave the premises?",
+                "Okay, Papa and I are just turning into the main avenue.",
+                "Stay right under the streetlight in front of the gate. Do not go into the alley.",
+                "Keep the call running, we will be there in literally 2 minutes.",
+                "I see the main gate security light now. Look toward the left."
+            )
+            name.contains("Friend", ignoreCase = true) || name.contains("Ayush", ignoreCase = true) -> listOf(
+                "Hey bro! Where are you? I've been waiting near the auto stand for 5 minutes.",
+                "I have the car started and headlights on high beam.",
+                "Just walk straight toward the crossing, don't stop for anyone.",
+                "I can see someone walking in a jacket, is that you? Keep moving this way.",
+                "Alright hop in the front seat quickly."
+            )
+            name.contains("Inspector", ignoreCase = true) || name.contains("Police", ignoreCase = true) -> listOf(
+                "Sector Control Room. Officer Sharma on line. What is your present coordinate?",
+                "PCR Patrol Van 6 is turning onto College link road right now with beacons active.",
+                "Maintain line connectivity. The officers have visual on the intersection.",
+                "Stay stationary near the public booth until the van halts in front of you."
+            )
+            else -> listOf(
+                "Beta, where are you right now? Did you exit the premises?",
+                "I'm parked right across the road with the hazard indicators flashing.",
+                "Don't take the dark shortcut. Stay on the illuminated main road.",
+                "Keep talking to me so I know you're safe until you reach the passenger door.",
+                "I'm honking twice right now, can you hear me?"
+            )
+        }
+
+        return BluffConversationScript(
+            id = "script_${name.hashCode()}",
+            profileName = name,
+            relation = relation,
+            phoneFormatted = "+91 98765 43210",
+            lines = lines
+        )
+    }
+}
