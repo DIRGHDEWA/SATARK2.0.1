@@ -120,11 +120,12 @@ fun DashboardScreen(
                     onClick = onNavigateToGuardians,
                     shape = CircleShape,
                     color = SatarkCard,
-                    border = BorderStroke(1.dp, SatarkBorder)
+                    border = BorderStroke(1.dp, SatarkBorder),
+                    modifier = Modifier.testTag("settings_top_bar_button")
                 ) {
                     Icon(
-                        Icons.Default.Shield,
-                        contentDescription = "Guardians",
+                        Icons.Default.Settings,
+                        contentDescription = "Settings & Emergency Protocols",
                         tint = SatarkBlue,
                         modifier = Modifier.padding(10.dp).size(21.dp)
                     )

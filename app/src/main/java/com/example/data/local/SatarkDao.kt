@@ -54,6 +54,12 @@ interface SatarkDao {
     @Delete
     suspend fun deleteContact(contact: EmergencyContact)
 
+    @Query("UPDATE emergency_contacts SET isPrimary = 0")
+    suspend fun clearPrimaryContacts()
+
+    @Query("UPDATE emergency_contacts SET isPrimary = 1 WHERE id = :contactId")
+    suspend fun setPrimaryContact(contactId: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllContacts(contacts: List<EmergencyContact>)
 

@@ -18,6 +18,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.components.ActiveThreatDetailDialog
 import com.example.ui.components.EmergencyCountdownDialog
+import com.example.ui.components.FloatingBottomBar
+import com.example.ui.components.NavDestinationItem
 import com.example.ui.components.SosDialog
 import com.example.ui.navigation.Screen
 import com.example.ui.screens.*
@@ -41,11 +43,11 @@ fun SatarkApp(
     val contacts by viewModel.contacts.collectAsState()
 
     val bottomNavItems = listOf(
-        Triple(Screen.Dashboard, Icons.Default.Shield, "Safety Hub"),
-        Triple(Screen.Map, Icons.Default.Map, "Map"),
-        Triple(Screen.Routes, Icons.AutoMirrored.Filled.AltRoute, "Routes"),
-        Triple(Screen.Community, Icons.Default.Warning, "Reports"),
-        Triple(Screen.Assistant, Icons.Default.AutoAwesome, "AI Assistant")
+        NavDestinationItem(Screen.Dashboard, Icons.Default.Shield, "Safety Hub"),
+        NavDestinationItem(Screen.Map, Icons.Default.Map, "Map"),
+        NavDestinationItem(Screen.Routes, Icons.AutoMirrored.Filled.AltRoute, "Routes"),
+        NavDestinationItem(Screen.Community, Icons.Default.Warning, "Reports"),
+        NavDestinationItem(Screen.Assistant, Icons.Default.AutoAwesome, "AI Assistant")
     )
 
     if (isFakeCallActive) {
@@ -57,31 +59,21 @@ fun SatarkApp(
         Scaffold(
             modifier = modifier.fillMaxSize().testTag("satark_main_scaffold"),
             bottomBar = {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 8.dp
-                ) {
-                    bottomNavItems.forEach { (screen, icon, label) ->
-                        val isSelected = currentRoute == screen.route
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = {
-                                if (currentRoute != screen.route) {
-                                    navController.navigate(screen.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                FloatingBottomBar(
+                    items = bottomNavItems,
+                    currentRoute = currentRoute,
+                    onNavigate = { targetScreen ->
+                        if (currentRoute != targetScreen.route) {
+                            navController.navigate(targetScreen.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
                                 }
-                            },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                            modifier = Modifier.testTag("nav_item_${screen.route}")
-                        )
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     }
-                }
+                )
             }
         ) { innerPadding ->
             NavHost(
@@ -127,7 +119,17 @@ fun SatarkApp(
 
                 composable(Screen.Profile.route) {
                     ProfileSettingsScreen(
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        onNavigateBack = {
+                            if (!navController.popBackStack()) {
+                                navController.navigate(Screen.Dashboard.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
                     )
                 }
 

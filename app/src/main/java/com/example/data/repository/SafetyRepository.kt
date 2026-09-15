@@ -25,6 +25,10 @@ class SafetyRepository(private val dao: SatarkDao) {
     suspend fun addContact(contact: EmergencyContact): Long = dao.insertContact(contact)
     suspend fun updateContact(contact: EmergencyContact) = dao.updateContact(contact)
     suspend fun deleteContact(contact: EmergencyContact) = dao.deleteContact(contact)
+    suspend fun setPrimaryContact(contactId: Int) {
+        dao.clearPrimaryContacts()
+        dao.setPrimaryContact(contactId)
+    }
 
     suspend fun addSafePlace(place: SafePlace): Long = dao.insertSafePlace(place)
 
