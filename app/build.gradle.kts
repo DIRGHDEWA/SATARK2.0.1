@@ -129,6 +129,10 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.retrofit)
 
+    implementation("com.google.android.gms:play-services-location:21.4.0")
+
+    implementation("org.maplibre.gl:android-sdk:13.3.0")
+
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.core)
     testImplementation(libs.androidx.junit)
