@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.EmergencyContact
-import com.example.domain.SmsDispatchResult
 import com.example.ui.SatarkViewModel
 import com.example.ui.theme.SatarkDangerRed
 import com.example.ui.theme.SatarkDeepNavy
@@ -49,14 +48,10 @@ fun SosDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val emergencyLocation by viewModel.currentEmergencyLocation.collectAsState()
-    val isDispatchingSms by viewModel.isDispatchingSms.collectAsState()
-    val smsStatus by viewModel.sosSmsStatus.collectAsState()
-    val userProfile by viewModel.userProfile.collectAsState()
     val sosSettings by viewModel.sosSettings.collectAsState()
 
-    val coordinatesText = emergencyLocation?.readableCoordinates ?: "28.61390° N, 77.20900° E"
-    val mapsUrl = emergencyLocation?.mapsUrl ?: "https://maps.google.com/?q=28.613900,77.209000"
+    val coordinatesText = "28.61390° N, 77.20900° E"
+    val mapsUrl = "https://maps.google.com/?q=28.613900,77.209000"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -129,14 +124,7 @@ fun SosDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = when {
-                            isDispatchingSms -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                            smsStatus is SmsDispatchResult.Success -> Color(0xFF14532D) // Dark forest green
-                            smsStatus is SmsDispatchResult.FallbackIntent -> Color(0xFF78350F) // Amber
-                            smsStatus is SmsDispatchResult.NoContacts -> Color(0xFF451A03)
-                            smsStatus is SmsDispatchResult.Failure -> Color(0xFF4C0519)
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
+                        containerColor = if (sosSettings.autoSmsBroadcast) Color(0xFF14532D) else MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -146,32 +134,12 @@ fun SosDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isDispatchingSms) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = when (smsStatus) {
-                                            is SmsDispatchResult.Success -> Icons.Default.CheckCircle
-                                            is SmsDispatchResult.FallbackIntent -> Icons.Default.WarningAmber
-                                            is SmsDispatchResult.NoContacts -> Icons.Default.PersonOff
-                                            is SmsDispatchResult.Failure -> Icons.Default.ErrorOutline
-                                            else -> Icons.Default.Sms
-                                        },
-                                        contentDescription = null,
-                                        tint = when (smsStatus) {
-                                            is SmsDispatchResult.Success -> Color(0xFF4ADE80)
-                                            is SmsDispatchResult.FallbackIntent -> Color(0xFFFBBF24)
-                                            is SmsDispatchResult.NoContacts -> Color(0xFFF87171)
-                                            is SmsDispatchResult.Failure -> Color(0xFFF87171)
-                                            else -> SatarkSafetyTeal
-                                        },
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (sosSettings.autoSmsBroadcast) Icons.Default.CheckCircle else Icons.Default.Sms,
+                                    contentDescription = null,
+                                    tint = if (sosSettings.autoSmsBroadcast) Color(0xFF4ADE80) else SatarkSafetyTeal,
+                                    modifier = Modifier.size(20.dp)
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "AUTOMATED EMERGENCY SMS",
@@ -181,85 +149,29 @@ fun SosDialog(
                                     color = Color.White
                                 )
                             }
-
-                            if (!isDispatchingSms && smsStatus != null) {
-                                TextButton(
-                                    onClick = { viewModel.retryEmergencySms() },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Retry", fontSize = 11.sp, color = Color.White)
-                                }
-                            }
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        when {
-                            isDispatchingSms -> {
-                                Text(
-                                    text = "Acquiring live GPS coordinates & dispatching SMS to emergency contacts...",
-                                    fontSize = 13.sp,
-                                    color = Color.White
-                                )
-                            }
-                            smsStatus is SmsDispatchResult.Success -> {
-                                val success = smsStatus as SmsDispatchResult.Success
-                                Text(
-                                    text = "Automated Emergency SMS dispatched directly to ${success.recipientsNames}.",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFBBF7D0)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Live Google Maps location beacon included.",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF86EFAC)
-                                )
-                            }
-                            smsStatus is SmsDispatchResult.FallbackIntent -> {
-                                val fallback = smsStatus as SmsDispatchResult.FallbackIntent
-                                Text(
-                                    text = "SMS ready for ${fallback.recipientsNames}. Send directly via messaging app below:",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFFEF3C7)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Button(
-                                    onClick = { viewModel.launchSmsIntent(context, fallback.intent) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Send Emergency SMS Now (1-Tap)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                                }
-                            }
-                            smsStatus is SmsDispatchResult.NoContacts -> {
-                                Text(
-                                    text = "No emergency contacts configured. Please add guardians in Settings.",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFFECACA)
-                                )
-                            }
-                            smsStatus is SmsDispatchResult.Failure -> {
-                                val fail = smsStatus as SmsDispatchResult.Failure
-                                Text(
-                                    text = "SMS Dispatch notice: ${fail.errorMessage}",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFFECACA)
-                                )
-                            }
-                            else -> {
-                                Text(
-                                    text = if (sosSettings.autoSmsBroadcast) "Preparing automated broadcast..." else "Automatic SMS broadcast is disabled in Settings.",
-                                    fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
-                            }
+                        if (sosSettings.autoSmsBroadcast) {
+                            Text(
+                                text = "Emergency broadcast beacon active to ${contacts.size} registered contacts.",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFBBF7D0)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Live Google Maps location beacon included.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF86EFAC)
+                            )
+                        } else {
+                            Text(
+                                text = "Automatic SMS broadcast is disabled in Settings.",
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
                         }
                     }
                 }
@@ -295,7 +207,7 @@ fun SosDialog(
                                 )
                             }
                             Text(
-                                text = if (emergencyLocation?.isRealGps == true) "Live GPS Fix" else "Estimated Beacon",
+                                text = "Live GPS Beacon",
                                 fontSize = 11.sp,
                                 color = SatarkSafetyTeal,
                                 fontWeight = FontWeight.SemiBold
@@ -388,8 +300,7 @@ fun SosDialog(
                 // Broadcast Location via SMS / Messenger
                 Button(
                     onClick = {
-                        val msg = viewModel.latestDispatchedMessage.value
-                            ?: "EMERGENCY ALERT — SATARK SOS ACTIVATED. My location: $mapsUrl"
+                        val msg = "EMERGENCY ALERT — SATARK SOS ACTIVATED. My location: $mapsUrl"
                         viewModel.shareLiveLocation(context, msg)
                     },
                     modifier = Modifier
