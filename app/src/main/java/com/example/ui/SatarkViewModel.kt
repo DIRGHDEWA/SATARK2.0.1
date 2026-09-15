@@ -77,6 +77,12 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     private val _inspectedThreat = MutableStateFlow<ActiveThreatItem?>(null)
     val inspectedThreat: StateFlow<ActiveThreatItem?> = _inspectedThreat.asStateFlow()
 
+    // Hardware Button & Shake Correlation Tracking
+    private var lastVolumeUpTimestamp: Long = 0L
+    private var volumeUpPressCount: Int = 0
+    private var lastShakeDetectedTimestamp: Long = 0L
+    private var lastCombinedSosTimestamp: Long = 0L
+
     // Shake Detector
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -88,7 +94,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
     private val shakeDetector = ShakeDetector(application) {
         if (!_isTestingShake.value) {
-            triggerEmergencySos("Shake Detection (Accelerometer)")
+            handleShakeEvent()
         }
     }
 
@@ -100,10 +106,6 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _testShakeForce = MutableStateFlow(0f)
     val testShakeForce: StateFlow<Float> = _testShakeForce.asStateFlow()
-
-    // Volume Up Key Trigger Tracking
-    private var lastVolumeUpTimestamp: Long = 0L
-    private var volumeUpPressCount: Int = 0
 
     // Emergency Countdown State
     private val _isCountingDown = MutableStateFlow(false)
@@ -158,22 +160,108 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         shakeDetector.start() // resume normal mode
     }
 
-    fun onVolumeUpKeyPressed(): Boolean {
-        if (!sosSettings.value.volumeUpSosEnabled) return false
+    /**
+     * Handles detected physical shake motion according to configured activationMode.
+     */
+    private fun handleShakeEvent() {
+        val settings = sosSettings.value
+        if (!settings.shakeSosEnabled) return
 
         val now = System.currentTimeMillis()
-        if (now - lastVolumeUpTimestamp > 2000L) {
-            volumeUpPressCount = 0
-        }
-        lastVolumeUpTimestamp = now
-        volumeUpPressCount++
+        // Cooldown guard to avoid duplicate activations
+        if (now - lastCombinedSosTimestamp < 5000L) return
 
-        if (volumeUpPressCount >= sosSettings.value.volumePressCount) {
-            volumeUpPressCount = 0
-            triggerEmergencySos("Volume Up Button (${sosSettings.value.volumePressCount}x Rapid Press)")
-            return true
+        lastShakeDetectedTimestamp = now
+
+        when (settings.activationMode) {
+            "SHAKE_ONLY" -> {
+                triggerEmergencySos("Shake Detection (Accelerometer)")
+            }
+            "SHAKE_AND_BUTTON" -> {
+                // Check if configured button was pressed within correlation window
+                val window = settings.comboWindowMs
+                val buttonMatch = when (settings.hardwareSosButton) {
+                    "VOLUME_UP" -> (now - lastVolumeUpTimestamp) <= window
+                    else -> false // Power Button restriction handled gracefully
+                }
+
+                if (buttonMatch) {
+                    lastCombinedSosTimestamp = now
+                    // Reset timestamps to prevent duplicate triggers
+                    lastShakeDetectedTimestamp = 0L
+                    lastVolumeUpTimestamp = 0L
+                    volumeUpPressCount = 0
+                    triggerEmergencySos("Shake + ${getButtonDisplayName(settings.hardwareSosButton)} Trigger")
+                } else {
+                    // Button not active within window - shake alone does NOT trigger
+                    triggerHapticPulse(60) // subtle feedback acknowledging shake received, awaiting button
+                }
+            }
+            "BUTTON_ONLY" -> {
+                // Shaking alone does not trigger SOS in BUTTON_ONLY mode
+            }
         }
-        return false
+    }
+
+    /**
+     * Handles hardware Volume Up key events.
+     * Returns true if the key event should be consumed/intercepted, false to allow normal volume handling.
+     */
+    fun onVolumeUpKeyPressed(): Boolean {
+        val settings = sosSettings.value
+        if (!settings.volumeUpSosEnabled) return false
+        if (settings.hardwareSosButton != "VOLUME_UP" && settings.activationMode == "SHAKE_AND_BUTTON") {
+            return false
+        }
+
+        val now = System.currentTimeMillis()
+        if (now - lastCombinedSosTimestamp < 5000L) return false
+
+        lastVolumeUpTimestamp = now
+
+        when (settings.activationMode) {
+            "SHAKE_AND_BUTTON" -> {
+                // Check if shake motion occurred within correlation window
+                val window = settings.comboWindowMs
+                if (now - lastShakeDetectedTimestamp <= window) {
+                    lastCombinedSosTimestamp = now
+                    lastShakeDetectedTimestamp = 0L
+                    lastVolumeUpTimestamp = 0L
+                    volumeUpPressCount = 0
+                    triggerEmergencySos("Shake + Volume Up Button Trigger")
+                    return true
+                }
+                // When waiting for shake or pressing volume, don't hijack normal volume
+                return false
+            }
+            "BUTTON_ONLY" -> {
+                if (now - lastVolumeUpTimestamp > 2000L) {
+                    volumeUpPressCount = 0
+                }
+                volumeUpPressCount++
+
+                if (volumeUpPressCount >= settings.volumePressCount) {
+                    volumeUpPressCount = 0
+                    lastCombinedSosTimestamp = now
+                    triggerEmergencySos("Volume Up Button (${settings.volumePressCount}x Rapid Press)")
+                    return true
+                }
+                return false
+            }
+            "SHAKE_ONLY" -> {
+                // Button does not activate SOS in SHAKE_ONLY mode
+                return false
+            }
+            else -> return false
+        }
+    }
+
+    private fun getButtonDisplayName(buttonKey: String): String {
+        return when (buttonKey) {
+            "VOLUME_UP" -> "Volume Up"
+            "POWER_BUTTON" -> "Power Button (System Limited)"
+            else -> "Hardware Button"
+        }
     }
 
     fun triggerEmergencySos(activationMethod: String = "In-App Emergency Button") {
@@ -514,7 +602,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
             val lng = 77.2090
             val mapsUrl = "https://maps.google.com/?q=$lat,$lng"
             val text = customMessage ?: "EMERGENCY ALERT: I need immediate assistance! My current live location is: $mapsUrl (Sent via SATARK Personal Safety System)"
-            
+
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)

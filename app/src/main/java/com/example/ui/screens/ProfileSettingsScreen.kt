@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,6 +104,108 @@ fun ProfileSettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // Activation Mode Selector
+                    Text("Trigger Mechanism", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(
+                        text = "Specify how SOS activates from physical device actions",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val modes = listOf(
+                            Triple("SHAKE_AND_BUTTON", "Shake + Hardware Button", "Recommended: SOS triggers ONLY when you shake the phone AND press the selected hardware key. Prevents false alarms."),
+                            Triple("SHAKE_ONLY", "Shake Phone Only", "SOS triggers from rapid shaking gesture alone."),
+                            Triple("BUTTON_ONLY", "Hardware Button Only", "SOS triggers from rapid hardware button presses alone.")
+                        )
+
+                        modes.forEach { (modeKey, title, desc) ->
+                            val isSelected = sosSettings.activationMode == modeKey
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) SatarkEmergencyCrimson.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                border = if (isSelected) BorderStroke(1.5.dp, SatarkEmergencyCrimson) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.updateSosSettings { it.copy(activationMode = modeKey) }
+                                    }
+                                    .testTag("mode_$modeKey")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = isSelected,
+                                        onClick = { viewModel.updateSosSettings { it.copy(activationMode = modeKey) } },
+                                        colors = RadioButtonDefaults.colors(selectedColor = SatarkEmergencyCrimson)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(text = title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(text = desc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (sosSettings.activationMode == "SHAKE_AND_BUTTON") {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text("Select Hardware Trigger Button", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(
+                            text = "Which hardware button must be pressed in combination with shake:",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = sosSettings.hardwareSosButton == "VOLUME_UP",
+                                onClick = { viewModel.updateSosSettings { it.copy(hardwareSosButton = "VOLUME_UP") } },
+                                label = { Text("Volume Up (Active & Supported)", fontSize = 11.sp) },
+                                modifier = Modifier.weight(1f).testTag("button_volume_up")
+                            )
+                            FilterChip(
+                                selected = sosSettings.hardwareSosButton == "POWER_BUTTON",
+                                onClick = { viewModel.updateSosSettings { it.copy(hardwareSosButton = "POWER_BUTTON") } },
+                                label = { Text("Power Button (Restricted)", fontSize = 11.sp) },
+                                modifier = Modifier.weight(1f).testTag("button_power_button")
+                            )
+                        }
+
+                        if (sosSettings.hardwareSosButton == "POWER_BUTTON") {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = SatarkWarningAmber.copy(alpha = 0.15f)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Warning, contentDescription = null, tint = SatarkWarningAmber, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Android OS restricts non-system third-party apps from intercepting the Power Button. We strongly recommend selecting 'Volume Up' for 100% reliable hardware activation.",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     // Shake to SOS Switch
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -110,9 +213,9 @@ fun ProfileSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Shake Phone to SOS", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Shake Detection Enabled", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(
-                                text = "Trigger alert by shaking phone ${sosSettings.requiredShakes}x (${sosSettings.shakeSensitivity} sensitivity)",
+                                text = "Detect accelerometer shake (${sosSettings.requiredShakes}x at ${sosSettings.shakeSensitivity} sensitivity)",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -169,9 +272,9 @@ fun ProfileSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Volume Up Rapid Press", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Hardware Button Enabled", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(
-                                text = "Press Volume Up ${sosSettings.volumePressCount}x within 2 seconds",
+                                text = "Listen to physical Volume Up keypress events",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
