@@ -6,8 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,11 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,19 +28,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.EmergencyContact
+import com.example.domain.SmsDispatchResult
 import com.example.ui.SatarkViewModel
-import com.example.ui.theme.SatarkDangerRed
-import com.example.ui.theme.SatarkDeepNavy
-import com.example.ui.theme.SatarkEmergencyCrimson
-import com.example.ui.theme.SatarkPrimary
-import com.example.ui.theme.SatarkSafetyTeal
+
+private val SatarkNavy = Color(0xFF0F172A)
+private val SatarkText = Color(0xFF1E293B)
+private val SatarkMuted = Color(0xFF64748B)
+private val SatarkCard = Color(0xFFFFFFFF)
+private val SatarkBorder = Color(0xFFE2E8F0)
+private val SatarkBlue = Color(0xFF2563EB)
+private val SatarkEmergencyCrimson = Color(0xFFDC2626)
+private val SatarkSafeGreen = Color(0xFF16A34A)
+private val SatarkWarningAmber = Color(0xFFD97706)
+private val SatarkSafetyTeal = Color(0xFF0891B2)
 
 @Composable
 fun SosDialog(
@@ -49,9 +57,16 @@ fun SosDialog(
 ) {
     val context = LocalContext.current
     val sosSettings by viewModel.sosSettings.collectAsState()
+    val userProfile by viewModel.userProfile.collectAsState()
+    val dispatchState by viewModel.emergencyDispatchState.collectAsState()
 
-    val coordinatesText = "28.61390° N, 77.20900° E"
-    val mapsUrl = "https://maps.google.com/?q=28.613900,77.209000"
+    var showMessagePreview by remember { mutableStateOf(false) }
+
+    val loc = dispatchState?.location
+    val lat = loc?.latitude ?: 28.6139
+    val lng = loc?.longitude ?: 77.2090
+    val coordinatesText = loc?.readableCoordinates ?: String.format("%.5f° N, %.5f° E", lat, lng)
+    val mapsUrl = loc?.mapsUrl ?: "https://maps.google.com/?q=$lat,$lng"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -60,11 +75,12 @@ fun SosDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.94f)
+                .fillMaxHeight(0.92f)
                 .testTag("sos_emergency_dialog"),
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 10.dp
+            color = Color(0xFFF8FAFC),
+            border = BorderStroke(1.5.dp, SatarkEmergencyCrimson.copy(alpha = 0.4f)),
+            shadowElevation = 12.dp
         ) {
             Column(
                 modifier = Modifier
@@ -73,16 +89,19 @@ fun SosDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Emergency Header
+                // Emergency Alert Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(SatarkEmergencyCrimson),
                             contentAlignment = Alignment.Center
@@ -98,14 +117,14 @@ fun SosDialog(
                         Column {
                             Text(
                                 text = "EMERGENCY SOS ACTIVE",
-                                style = MaterialTheme.typography.titleMedium,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Black,
                                 color = SatarkEmergencyCrimson
                             )
                             Text(
-                                text = "Automated Emergency Response",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Automated Emergency Response Dispatched",
+                                fontSize = 11.sp,
+                                color = SatarkMuted
                             )
                         }
                     }
@@ -113,19 +132,33 @@ fun SosDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("close_sos_button")
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Close SOS")
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close SOS",
+                            tint = SatarkNavy
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // AUTOMATED EMERGENCY SMS STATUS CARD
+                // 1. AUTOMATED EMERGENCY SMS STATUS CARD
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sos_automated_sms_card"),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (sosSettings.autoSmsBroadcast) Color(0xFF14532D) else MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen.copy(alpha = 0.5f)
+                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber.copy(alpha = 0.5f)
+                            dispatchState?.isDispatching == true -> SatarkBlue.copy(alpha = 0.4f)
+                            else -> SatarkBorder
+                        }
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -133,56 +166,165 @@ fun SosDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (sosSettings.autoSmsBroadcast) Icons.Default.CheckCircle else Icons.Default.Sms,
-                                    contentDescription = null,
-                                    tint = if (sosSettings.autoSmsBroadcast) Color(0xFF4ADE80) else SatarkSafetyTeal,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                dispatchState?.directSmsSuccess == true -> SatarkSafeGreen.copy(alpha = 0.15f)
+                                                dispatchState?.fallbackIntent != null -> SatarkWarningAmber.copy(alpha = 0.15f)
+                                                dispatchState?.isDispatching == true -> SatarkBlue.copy(alpha = 0.15f)
+                                                else -> SatarkBorder
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = when {
+                                            dispatchState?.directSmsSuccess == true -> Icons.Default.CheckCircle
+                                            dispatchState?.fallbackIntent != null -> Icons.Default.Info
+                                            dispatchState?.isDispatching == true -> Icons.Default.Sync
+                                            else -> Icons.AutoMirrored.Filled.Message
+                                        },
+                                        contentDescription = null,
+                                        tint = when {
+                                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen
+                                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber
+                                            dispatchState?.isDispatching == true -> SatarkBlue
+                                            else -> SatarkMuted
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "AUTOMATED EMERGENCY SMS",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp,
+                                        color = SatarkNavy
+                                    )
+                                    Text(
+                                        text = when {
+                                            dispatchState?.directSmsSuccess == true -> "DIRECT DISPATCH SUCCESSFUL"
+                                            dispatchState?.fallbackIntent != null -> "SYSTEM SMS COMPOSER READY"
+                                            dispatchState?.isDispatching == true -> "TRANSMITTING TELEMETRY..."
+                                            else -> "AUTOMATED DISPATCH IDLE"
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = when {
+                                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen
+                                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber
+                                            else -> SatarkBlue
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Status explanation text
+                        Text(
+                            text = dispatchState?.smsStatusText ?: if (sosSettings.autoSmsBroadcast) {
+                                "Automated emergency dispatch active to registered guardians."
+                            } else {
+                                "Automated SMS broadcast is currently disabled in Settings."
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SatarkText
+                        )
+
+                        // 1-Tap Fallback Action Button when OS requires user confirmation
+                        dispatchState?.fallbackIntent?.let { intent ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Could not open messaging app: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("launch_fallback_sms_button"),
+                                colors = ButtonDefaults.buttonColors(containerColor = SatarkWarningAmber),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "AUTOMATED EMERGENCY SMS",
-                                    fontSize = 11.sp,
+                                    text = "Send via System SMS (Pre-Filled)",
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = Color.White
+                                    color = Color.White,
+                                    fontSize = 13.sp
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        if (sosSettings.autoSmsBroadcast) {
+                        // Expand/collapse message preview
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showMessagePreview = !showMessagePreview },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(
-                                text = "Emergency broadcast beacon active to ${contacts.size} registered contacts.",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFBBF7D0)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Live Google Maps location beacon included.",
+                                text = if (showMessagePreview) "Hide Message Details" else "View Dispatched Message Content",
                                 fontSize = 11.sp,
-                                color = Color(0xFF86EFAC)
+                                fontWeight = FontWeight.Bold,
+                                color = SatarkBlue
                             )
-                        } else {
-                            Text(
-                                text = "Automatic SMS broadcast is disabled in Settings.",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.8f)
+                            Icon(
+                                imageVector = if (showMessagePreview) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = SatarkBlue,
+                                modifier = Modifier.size(16.dp)
                             )
+                        }
+
+                        AnimatedVisibility(visible = showMessagePreview) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp)
+                                    .background(Color(0xFFF1F5F9), RoundedCornerShape(8.dp))
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = dispatchState?.messageSent?.ifBlank { null }
+                                        ?: "EMERGENCY ALERT — SATARK SOS ACTIVATED.\nUser: ${userProfile.fullName}\nLocation: $mapsUrl\nTime: Immediate",
+                                    fontSize = 11.sp,
+                                    color = SatarkText,
+                                    lineHeight = 15.sp
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // LIVE GPS LOCATION CARD
+                // 2. LIVE GPS LOCATION CARD
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sos_gps_location_card"),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SatarkDeepNavy)
+                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
+                    border = BorderStroke(1.dp, SatarkBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -191,47 +333,66 @@ fun SosDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.GpsFixed,
-                                    contentDescription = null,
-                                    tint = SatarkSafetyTeal,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(SatarkSafetyTeal.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.GpsFixed,
+                                        contentDescription = null,
+                                        tint = SatarkSafetyTeal,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "LIVE GPS COORDINATES",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF94A3B8),
-                                    letterSpacing = 1.sp
+                                    color = SatarkNavy,
+                                    letterSpacing = 0.5.sp
                                 )
                             }
-                            Text(
-                                text = "Live GPS Beacon",
-                                fontSize = 11.sp,
-                                color = SatarkSafetyTeal,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = SatarkSafeGreen.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = if (loc != null) "HIGH-ACCURACY LOCK" else "BEACON ACTIVE",
+                                    fontSize = 9.sp,
+                                    color = SatarkSafeGreen,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
+
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = coordinatesText,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = SatarkNavy
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = mapsUrl,
                             fontSize = 12.sp,
-                            color = Color(0xFF38BDF8),
+                            color = SatarkBlue,
                             textDecoration = TextDecoration.Underline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable {
                                 try {
                                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(mapsUrl))
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Copied link to clipboard", Toast.LENGTH_SHORT).show()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Location Link", mapsUrl))
+                                    Toast.makeText(context, "Location URL copied to clipboard", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         )
@@ -240,27 +401,27 @@ fun SosDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Primary Emergency Dialers
+                // 3. PRIMARY EMERGENCY DIALERS
                 Button(
                     onClick = { viewModel.triggerDialer(context, "112") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(52.dp)
                         .testTag("dial_112_button"),
                     colors = ButtonDefaults.buttonColors(containerColor = SatarkEmergencyCrimson),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(Icons.Default.Phone, contentDescription = "Call 112", tint = Color.White)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "CALL 112 (NATIONAL POLICE & RESCUE)",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = Color.White
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -272,8 +433,9 @@ fun SosDialog(
                             .weight(1f)
                             .height(46.dp)
                             .testTag("dial_women_helpline_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkEmergencyCrimson)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkEmergencyCrimson),
+                        border = BorderStroke(1.dp, SatarkEmergencyCrimson.copy(alpha = 0.4f))
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -286,8 +448,9 @@ fun SosDialog(
                             .weight(1f)
                             .height(46.dp)
                             .testTag("dial_ambulance_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkPrimary)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkBlue),
+                        border = BorderStroke(1.dp, SatarkBlue.copy(alpha = 0.4f))
                     ) {
                         Icon(Icons.Default.LocalHospital, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -295,70 +458,71 @@ fun SosDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Broadcast Location via SMS / Messenger
+                // Broadcast Location via External Apps (WhatsApp, Telegram, etc.)
                 Button(
                     onClick = {
-                        val msg = "EMERGENCY ALERT — SATARK SOS ACTIVATED. My location: $mapsUrl"
+                        val msg = dispatchState?.messageSent?.ifBlank { null }
+                            ?: "EMERGENCY ALERT — SATARK SOS ACTIVATED. My live location: $mapsUrl"
                         viewModel.shareLiveLocation(context, msg)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                         .testTag("broadcast_location_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkPrimary),
-                    shape = RoundedCornerShape(14.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Default.ShareLocation, contentDescription = "Share Location", tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "SHARE LIVE MAPS LINK VIA APPS",
+                        text = "Share Live Location via Installed Apps",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                         color = Color.White
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Bluff Call Shortcut
-                OutlinedButton(
-                    onClick = {
-                        viewModel.bluffCallManager.triggerIncomingCall()
-                        onDismiss()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkSafetyTeal)
-                ) {
-                    Icon(Icons.Default.RingVolume, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Trigger Instant Bluff Call", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                }
-
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Emergency Contacts List
+                // 4. GUARDIANS LIST & DIRECT CALLING
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
+                    border = BorderStroke(1.dp, SatarkBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "Configured Guardians (${contacts.size})",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Emergency Guardians (${contacts.size})",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SatarkNavy
+                            )
+                            if (contacts.any { it.isPrimary }) {
+                                Text(
+                                    text = "Primary Configured",
+                                    fontSize = 11.sp,
+                                    color = SatarkSafeGreen,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(8.dp))
+
                         if (contacts.isEmpty()) {
                             Text(
-                                text = "No guardians registered. Add in Settings to enable automated broadcasts.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "No guardians registered. Add emergency contacts in Settings to enable automated broadcasts.",
+                                fontSize = 12.sp,
+                                color = SatarkMuted
                             )
                         } else {
                             contacts.forEach { contact ->
@@ -374,20 +538,21 @@ fun SosDialog(
                                             Text(
                                                 text = contact.name,
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.sp
+                                                fontSize = 13.sp,
+                                                color = SatarkNavy
                                             )
                                             if (contact.isPrimary) {
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
-                                                    color = SatarkPrimary.copy(alpha = 0.15f),
+                                                    color = SatarkBlue.copy(alpha = 0.12f),
                                                     shape = RoundedCornerShape(4.dp)
                                                 ) {
                                                     Text(
                                                         "PRIMARY",
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = SatarkPrimary,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        color = SatarkBlue,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                     )
                                                 }
                                             }
@@ -395,7 +560,7 @@ fun SosDialog(
                                         Text(
                                             text = "${contact.relationship} • ${contact.phone}",
                                             fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = SatarkMuted
                                         )
                                     }
                                     IconButton(
@@ -405,7 +570,7 @@ fun SosDialog(
                                         Icon(
                                             Icons.Default.Call,
                                             contentDescription = "Call ${contact.name}",
-                                            tint = SatarkSafetyTeal
+                                            tint = SatarkSafeGreen
                                         )
                                     }
                                 }
@@ -416,15 +581,18 @@ fun SosDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Safe Dismiss
+                // Safe Deactivation Button
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        containerColor = SatarkNavy,
+                        contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("deactivate_sos_button")
                 ) {
                     Text("Deactivate / I am Safe Now", fontWeight = FontWeight.Bold)
                 }

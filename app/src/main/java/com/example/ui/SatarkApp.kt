@@ -1,5 +1,8 @@
 package com.example.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -7,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -58,7 +62,80 @@ fun SatarkApp(
     } else {
         Scaffold(
             modifier = modifier.fillMaxSize().testTag("satark_main_scaffold"),
-            bottomBar = {
+            containerColor = Color(0xFFF8FAFC),
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+            ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Screen.Dashboard.route,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    composable(Screen.Dashboard.route) {
+                        DashboardScreen(
+                            viewModel = viewModel,
+                            onNavigateToMap = { navController.navigate(Screen.Map.route) },
+                            onNavigateToRoutes = { navController.navigate(Screen.Routes.route) },
+                            onNavigateToCommunity = { navController.navigate(Screen.Community.route) },
+                            onNavigateToAssistant = { navController.navigate(Screen.Assistant.route) },
+                            onNavigateToGuardians = { navController.navigate(Screen.Profile.route) }
+                        )
+                    }
+
+                    composable(Screen.Map.route) {
+                        SafetyMapScreen(
+                            viewModel = viewModel
+                        )
+                    }
+
+                    composable(Screen.Routes.route) {
+                        SaferRouteScreen(
+                            viewModel = viewModel,
+                            onNavigateToMap = { navController.navigate(Screen.Map.route) }
+                        )
+                    }
+
+                    composable(Screen.Community.route) {
+                        CommunityReportsScreen(
+                            viewModel = viewModel
+                        )
+                    }
+
+                    composable(Screen.Assistant.route) {
+                        AssistantScreen(
+                            viewModel = viewModel
+                        )
+                    }
+
+                    composable(Screen.Profile.route) {
+                        ProfileSettingsScreen(
+                            viewModel = viewModel,
+                            onNavigateBack = {
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(Screen.Dashboard.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Screen.FakeCall.route) {
+                        FakeCallScreen(
+                            viewModel = viewModel,
+                            onDismiss = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                // Floating Bottom Bar hovers above screen content
                 FloatingBottomBar(
                     items = bottomNavItems,
                     currentRoute = currentRoute,
@@ -72,73 +149,9 @@ fun SatarkApp(
                                 restoreState = true
                             }
                         }
-                    }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
-            }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Screen.Dashboard.route,
-                modifier = Modifier.padding(innerPadding)
-            ) {
-                composable(Screen.Dashboard.route) {
-                    DashboardScreen(
-                        viewModel = viewModel,
-                        onNavigateToMap = { navController.navigate(Screen.Map.route) },
-                        onNavigateToRoutes = { navController.navigate(Screen.Routes.route) },
-                        onNavigateToCommunity = { navController.navigate(Screen.Community.route) },
-                        onNavigateToAssistant = { navController.navigate(Screen.Assistant.route) },
-                        onNavigateToGuardians = { navController.navigate(Screen.Profile.route) }
-                    )
-                }
-
-                composable(Screen.Map.route) {
-                    SafetyMapScreen(
-                        viewModel = viewModel
-                    )
-                }
-
-                composable(Screen.Routes.route) {
-                    SaferRouteScreen(
-                        viewModel = viewModel,
-                        onNavigateToMap = { navController.navigate(Screen.Map.route) }
-                    )
-                }
-
-                composable(Screen.Community.route) {
-                    CommunityReportsScreen(
-                        viewModel = viewModel
-                    )
-                }
-
-                composable(Screen.Assistant.route) {
-                    AssistantScreen(
-                        viewModel = viewModel
-                    )
-                }
-
-                composable(Screen.Profile.route) {
-                    ProfileSettingsScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = {
-                            if (!navController.popBackStack()) {
-                                navController.navigate(Screen.Dashboard.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-                    )
-                }
-
-                composable(Screen.FakeCall.route) {
-                    FakeCallScreen(
-                        viewModel = viewModel,
-                        onDismiss = { navController.popBackStack() }
-                    )
-                }
             }
         }
     }

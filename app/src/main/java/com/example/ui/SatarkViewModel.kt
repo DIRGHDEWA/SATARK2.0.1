@@ -27,9 +27,15 @@ import com.example.data.repository.SafetyRepository
 import com.example.data.repository.SosSettings
 import com.example.data.repository.SosSettingsRepository
 import com.example.data.repository.ThreatsRepository
+import com.example.data.repository.UserProfile
+import com.example.data.repository.UserProfileRepository
 import com.example.domain.BluffCallManager
+import com.example.domain.EmergencyLocation
+import com.example.domain.EmergencyLocationManager
+import com.example.domain.EmergencySmsManager
 import com.example.domain.SensorFusionManager
 import com.example.domain.ShakeDetector
+import com.example.domain.SmsDispatchResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +44,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class EmergencyDispatchState(
+    val isDispatching: Boolean = false,
+    val location: EmergencyLocation? = null,
+    val isLocationAcquired: Boolean = false,
+    val locationStatusText: String = "Acquiring live GPS coordinates...",
+    val smsResult: SmsDispatchResult? = null,
+    val smsStatusText: String = "Preparing emergency dispatch...",
+    val messageSent: String = "",
+    val activationMethod: String = "",
+    val timestamp: Long = 0L,
+    val isAutoSmsCompleted: Boolean = false,
+    val recipientsSummary: String = "",
+    val directSmsSuccess: Boolean = false,
+    val fallbackIntent: Intent? = null
+)
 
 data class ChatMessage(
     val sender: String, // "USER" or "AI"
@@ -56,6 +78,20 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val threatsRepo = ThreatsRepository()
     val activeThreats: StateFlow<List<ActiveThreatItem>> = threatsRepo.threats
     val bluffCallManager = BluffCallManager(application, viewModelScope)
+    val userProfileRepo = UserProfileRepository(application)
+    val userProfile: StateFlow<UserProfile> = userProfileRepo.profile
+
+    // Real Hardware & Telephony Managers
+    val emergencyLocationManager = EmergencyLocationManager(application)
+    val emergencySmsManager = EmergencySmsManager(application)
+
+    // Automated Emergency Dispatch State
+    private val _emergencyDispatchState = MutableStateFlow<EmergencyDispatchState?>(null)
+    val emergencyDispatchState: StateFlow<EmergencyDispatchState?> = _emergencyDispatchState.asStateFlow()
+
+    // Activation Lock & Event Debouncing (prevents duplicate SMS on repeated shakes)
+    private var isSosDispatchInProgress = false
+    private var lastSosExecutionTimestamp = 0L
 
     // Data streams
     val reports: StateFlow<List<DangerReport>> = repository.allReports
@@ -314,24 +350,127 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun confirmEmergencyDispatch(activationMethod: String = _activeSosTriggerMethod.value) {
+        val now = System.currentTimeMillis()
+        // 15-second debounce / cooldown to strictly prevent duplicate SMS sends
+        if (isSosDispatchInProgress || (now - lastSosExecutionTimestamp < 15000L)) {
+            return
+        }
+        isSosDispatchInProgress = true
+        lastSosExecutionTimestamp = now
+
         _isCountingDown.value = false
         _showSosDialog.value = true
-        triggerHapticPulse(500)
+        triggerHapticPulse(600)
 
-        // Log dispatched SOS event
+        val currentProfile = userProfile.value
+        val currentSettings = sosSettings.value
+        val currentContacts = contacts.value
+
+        _emergencyDispatchState.value = EmergencyDispatchState(
+            isDispatching = true,
+            locationStatusText = "Acquiring high-accuracy GPS coordinates...",
+            smsStatusText = if (currentSettings.autoSmsBroadcast) "Preparing emergency SMS payload..." else "Automated SMS disabled in Settings",
+            activationMethod = activationMethod,
+            timestamp = now
+        )
+
         viewModelScope.launch {
+            // 1. Immediately collect user's current location with high accuracy & fallbacks
+            val loc = emergencyLocationManager.getCurrentLocation()
+            val lat = loc?.latitude ?: 28.6139
+            val lng = loc?.longitude ?: 77.2090
+            val mapsUrl = loc?.mapsUrl ?: "https://maps.google.com/?q=28.613900,77.209000"
+
+            val locStatus = if (loc != null) {
+                "GPS Locked (${loc.readableCoordinates})"
+            } else {
+                "GPS unavailable; regional emergency beacon coordinates used"
+            }
+
+            // 2. Generate comprehensive emergency message
+            val emergencyMessage = emergencySmsManager.buildEmergencySmsMessage(
+                location = loc,
+                userProfile = currentProfile,
+                includeLocationLink = currentSettings.autoShareLocation,
+                includeMedicalInfo = currentSettings.includeMedicalInfo,
+                includeUserName = true,
+                isTestDrill = false
+            )
+
+            var finalSmsResult: SmsDispatchResult? = null
+            var smsStatus = "Automated SMS Broadcast Disabled"
+            var directSuccess = false
+            var fallbackIntent: Intent? = null
+            var recipientsNames = ""
+
+            // 3. Automatically dispatch emergency SMS if enabled
+            if (currentSettings.autoSmsBroadcast) {
+                val targetContacts = currentContacts.filter { it.notifyOnSos }.ifEmpty { currentContacts }
+                if (targetContacts.isEmpty()) {
+                    finalSmsResult = SmsDispatchResult.NoContacts("No emergency contacts registered in Settings.")
+                    smsStatus = "No emergency contacts configured to receive SMS."
+                } else {
+                    recipientsNames = targetContacts.joinToString(", ") { it.name }
+                    val result = emergencySmsManager.sendEmergencySms(targetContacts, emergencyMessage, mapsUrl)
+                    finalSmsResult = result
+
+                    when (result) {
+                        is SmsDispatchResult.Success -> {
+                            directSuccess = true
+                            smsStatus = "Emergency SMS sent directly via cellular network to $recipientsNames (${result.recipientCount} contacts)."
+                        }
+                        is SmsDispatchResult.FallbackIntent -> {
+                            fallbackIntent = result.intent
+                            smsStatus = "Direct SMS permission restricted by Android OS. System SMS composer ready for 1-tap dispatch to $recipientsNames (0 typing needed)."
+                        }
+                        is SmsDispatchResult.Failure -> {
+                            smsStatus = "SMS dispatch failed: ${result.errorMessage}"
+                        }
+                        is SmsDispatchResult.NoContacts -> {
+                            smsStatus = result.reason
+                        }
+                    }
+                }
+            }
+
+            _emergencyDispatchState.value = EmergencyDispatchState(
+                isDispatching = false,
+                location = loc,
+                isLocationAcquired = loc != null,
+                locationStatusText = locStatus,
+                smsResult = finalSmsResult,
+                smsStatusText = smsStatus,
+                messageSent = emergencyMessage,
+                activationMethod = activationMethod,
+                timestamp = now,
+                isAutoSmsCompleted = true,
+                recipientsSummary = recipientsNames,
+                directSmsSuccess = directSuccess,
+                fallbackIntent = fallbackIntent
+            )
+
+            // 4. Log real dispatched SOS event to database
+            val deliveryNote = when {
+                directSuccess -> "Automated direct SMS sent to $recipientsNames."
+                fallbackIntent != null -> "SMS Fallback composer prepared for $recipientsNames (Permission/OS restricted)."
+                currentContacts.isEmpty() -> "No emergency contacts configured."
+                else -> "SOS beacon dispatched without automated SMS."
+            }
+
             repository.addSosEvent(
                 SosEvent(
                     activationMethod = activationMethod,
-                    latitude = 28.6139,
-                    longitude = 77.2090,
-                    mapsUrl = "https://maps.google.com/?q=28.6139,77.2090",
-                    deliveryStatus = "Emergency Broadcast Active",
-                    contactsNotifiedCount = contacts.value.size.coerceAtLeast(1),
+                    latitude = lat,
+                    longitude = lng,
+                    mapsUrl = mapsUrl,
+                    deliveryStatus = if (directSuccess) "Direct SMS Dispatched" else "Emergency Beacon Active",
+                    contactsNotifiedCount = if (directSuccess) currentContacts.size else 0,
                     wasCancelled = false,
-                    notes = "SOS alert dispatched. Location beacon active."
+                    notes = "$deliveryNote $locStatus"
                 )
             )
+
+            isSosDispatchInProgress = false
         }
     }
 
@@ -534,6 +673,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
     fun closeSosDialog() {
         _showSosDialog.value = false
+        _emergencyDispatchState.value = null
     }
 
     fun triggerFakeCall(callerName: String = "Dad (Family)") {
@@ -564,6 +704,10 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         sensorFusionManager.applySimulationPreset(preset)
     }
 
+    fun updateUserProfile(transform: (UserProfile) -> UserProfile) {
+        userProfileRepo.updateProfile(transform)
+    }
+
     fun addEmergencyContact(name: String, phone: String, relationship: String) {
         viewModelScope.launch {
             repository.addContact(
@@ -575,6 +719,18 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                     notifyOnSos = true
                 )
             )
+        }
+    }
+
+    fun updateEmergencyContact(contact: EmergencyContact) {
+        viewModelScope.launch {
+            repository.updateContact(contact)
+        }
+    }
+
+    fun setPrimaryContact(contactId: Int) {
+        viewModelScope.launch {
+            repository.setPrimaryContact(contactId)
         }
     }
 

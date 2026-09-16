@@ -87,7 +87,7 @@ fun DashboardScreen(
             .background(SatarkPage)
             .testTag("dashboard_screen"),
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 30.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 115.dp)
     ) {
         // Header
         item {

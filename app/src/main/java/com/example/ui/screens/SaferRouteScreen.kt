@@ -348,7 +348,7 @@ fun SaferRouteScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(24.dp)) }
+        item { Spacer(modifier = Modifier.height(115.dp)) }
     }
 }
 

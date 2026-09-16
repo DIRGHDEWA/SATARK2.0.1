@@ -169,7 +169,7 @@ class EmergencySmsManager(private val context: Context) {
 
         return try {
             val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(SmsManager::class.java)
+                context.getSystemService(SmsManager::class.java) ?: @Suppress("DEPRECATION") SmsManager.getDefault()
             } else {
                 @Suppress("DEPRECATION")
                 SmsManager.getDefault()

@@ -50,7 +50,7 @@ fun CommunityReportsScreen(
                 onClick = { showAddDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White,
-                modifier = Modifier.testTag("report_danger_fab")
+                modifier = Modifier.padding(bottom = 75.dp).testTag("report_danger_fab")
             ) {
                 Icon(Icons.Default.AddLocationAlt, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -292,7 +292,7 @@ fun CommunityReportsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(72.dp)) }
+            item { Spacer(modifier = Modifier.height(115.dp)) }
         }
     }
 

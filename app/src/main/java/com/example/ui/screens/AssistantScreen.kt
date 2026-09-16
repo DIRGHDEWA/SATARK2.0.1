@@ -193,6 +193,7 @@ fun AssistantScreen(
                 )
             }
         }
+        Spacer(modifier = Modifier.height(95.dp))
     }
 }
 

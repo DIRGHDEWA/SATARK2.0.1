@@ -21,6 +21,7 @@ data class SosSettings(
     val emergencySiren: Boolean = true,
     val autoShareLocation: Boolean = true,
     val autoSmsBroadcast: Boolean = true,
+    val includeMedicalInfo: Boolean = true,
     val preferredActivationMethod: String = "Shake + Hardware Button",
     val bluffCallerName: String = "Dad (Family)",
     val bluffCallerRelationship: String = "Parent",
@@ -52,6 +53,7 @@ class SosSettingsRepository(context: Context) {
             emergencySiren = prefs.getBoolean("emergency_siren", true),
             autoShareLocation = prefs.getBoolean("auto_share_location", true),
             autoSmsBroadcast = prefs.getBoolean("auto_sms_broadcast", true),
+            includeMedicalInfo = prefs.getBoolean("include_medical_info", true),
             preferredActivationMethod = prefs.getString("preferred_activation_method", "Shake + Hardware Button") ?: "Shake + Hardware Button",
             bluffCallerName = prefs.getString("bluff_caller_name", "Dad (Family)") ?: "Dad (Family)",
             bluffCallerRelationship = prefs.getString("bluff_caller_relationship", "Parent") ?: "Parent",
@@ -77,6 +79,7 @@ class SosSettingsRepository(context: Context) {
             putBoolean("emergency_siren", updated.emergencySiren)
             putBoolean("auto_share_location", updated.autoShareLocation)
             putBoolean("auto_sms_broadcast", updated.autoSmsBroadcast)
+            putBoolean("include_medical_info", updated.includeMedicalInfo)
             putString("preferred_activation_method", updated.preferredActivationMethod)
             putString("bluff_caller_name", updated.bluffCallerName)
             putString("bluff_caller_relationship", updated.bluffCallerRelationship)

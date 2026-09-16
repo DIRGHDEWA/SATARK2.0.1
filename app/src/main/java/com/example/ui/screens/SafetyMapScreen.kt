@@ -576,7 +576,7 @@ fun SafetyMapScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)
                     .testTag("report_inspection_card"),
 
                 shape =
@@ -793,7 +793,7 @@ fun SafetyMapScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)
                     .testTag(
                         "safe_place_inspection_card"
                     ),
