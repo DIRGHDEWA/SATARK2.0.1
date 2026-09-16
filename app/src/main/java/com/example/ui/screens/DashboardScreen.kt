@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalSatarkColors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,27 +28,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.RiskLevel
 import com.example.ui.SatarkViewModel
+import com.example.ui.components.ActiveThreatDetailDialog
 import com.example.ui.components.AddReportDialog
+import com.example.ui.components.FakeCallLauncherDialog
+import com.example.ui.components.SatarkCenteredHeader
 
-private val SatarkNavy = Color(0xFF0F172A)
-private val SatarkBlue = Color(0xFF2563EB)
-private val SatarkCyan = Color(0xFF0891B2)
-private val SatarkLightCyan = Color(0xFFDFF7FA)
-private val SatarkPage = Color(0xFFF8FAFC)
-private val SatarkCard = Color(0xFFFFFFFF)
-private val SatarkText = Color(0xFF1E293B)
-private val SatarkMuted = Color(0xFF64748B)
-private val SatarkBorder = Color(0xFFE2E8F0)
-private val SatarkGreen = Color(0xFF16A34A)
-private val SatarkAmber = Color(0xFFF59E0B)
-private val SatarkRed = Color(0xFFDC2626)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: SatarkViewModel,
     onNavigateToMap: () -> Unit,
-    onNavigateToRoutes: () -> Unit,
+    onNavigateToAlerts: () -> Unit,
     onNavigateToCommunity: () -> Unit,
     onNavigateToAssistant: () -> Unit,
     onNavigateToGuardians: () -> Unit,
@@ -59,14 +52,21 @@ fun DashboardScreen(
     val aiClassification by viewModel.aiClassification.collectAsState()
     val isClassifying by viewModel.isClassifying.collectAsState()
     val threats by viewModel.activeThreats.collectAsState()
+    val inspectedThreat by viewModel.inspectedThreat.collectAsState()
 
     var showReportDialog by remember { mutableStateOf(false) }
+    var showFakeCallLauncher by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var selectedThreatCategory by remember { mutableStateOf("ALL") }
+
+    val isFakeCallScheduled by viewModel.bluffCallManager.isScheduled.collectAsState()
+    val fakeCallSecondsLeft by viewModel.bluffCallManager.secondsUntilCall.collectAsState()
+    val activeFakeCallerName by viewModel.fakeCallCallerName.collectAsState()
 
     val statusColor = when (currentRisk.riskLevel) {
-        RiskLevel.LOW_SAFE -> SatarkGreen
-        RiskLevel.MEDIUM_ELEVATED -> SatarkAmber
-        RiskLevel.HIGH_CRITICAL -> SatarkRed
+        RiskLevel.LOW_SAFE -> LocalSatarkColors.current.success
+        RiskLevel.MEDIUM_ELEVATED -> LocalSatarkColors.current.warning
+        RiskLevel.HIGH_CRITICAL -> LocalSatarkColors.current.danger
     }
 
     val statusTitle = when (currentRisk.riskLevel) {
@@ -84,51 +84,125 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(SatarkPage)
+            .background(LocalSatarkColors.current.background)
             .testTag("dashboard_screen"),
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 115.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 130.dp)
     ) {
-        // Header
+        // Centered Header with Holographic Watermark
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "SATARK",
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SatarkNavy,
-                        letterSpacing = 1.2.sp
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(SatarkGreen)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Protection active", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SatarkGreen)
+            SatarkCenteredHeader(
+                trailingAction = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = onNavigateToAlerts,
+                            shape = CircleShape,
+                            color = LocalSatarkColors.current.surface,
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border),
+                            modifier = Modifier.testTag("alerts_top_bar_button")
+                        ) {
+                            Box(modifier = Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.NotificationsNone,
+                                    contentDescription = "Live Alerts",
+                                    tint = LocalSatarkColors.current.primaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                if (threats.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(LocalSatarkColors.current.danger)
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = onNavigateToGuardians,
+                            shape = CircleShape,
+                            color = LocalSatarkColors.current.surface,
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border),
+                            modifier = Modifier.testTag("settings_top_bar_button")
+                        ) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = "Settings & Emergency Protocols",
+                                tint = LocalSatarkColors.current.primaryText,
+                                modifier = Modifier.padding(10.dp).size(20.dp)
+                            )
+                        }
                     }
                 }
-                Surface(
-                    onClick = onNavigateToGuardians,
-                    shape = CircleShape,
-                    color = SatarkCard,
-                    border = BorderStroke(1.dp, SatarkBorder),
-                    modifier = Modifier.testTag("settings_top_bar_button")
+            )
+        }
+
+        // Scheduled Fake Call Banner if active
+        if (isFakeCallScheduled) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("fake_call_scheduled_banner"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.primary.copy(alpha = 0.08f)),
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.primary.copy(alpha = 0.3f))
                 ) {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = "Settings & Emergency Protocols",
-                        tint = SatarkBlue,
-                        modifier = Modifier.padding(10.dp).size(21.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(LocalSatarkColors.current.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.PhoneInTalk,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Escape Call: $activeFakeCallerName",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalSatarkColors.current.primaryText
+                                )
+                                Text(
+                                    text = "Incoming in $fakeCallSecondsLeft seconds",
+                                    fontSize = 11.sp,
+                                    color = LocalSatarkColors.current.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { viewModel.dismissFakeCall() },
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.background),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text("Cancel", fontSize = 11.sp, color = LocalSatarkColors.current.danger, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -138,8 +212,8 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth().testTag("hero_risk_card"),
                 shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                border = BorderStroke(1.dp, SatarkBorder),
+                colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.padding(20.dp)) {
@@ -153,7 +227,7 @@ fun DashboardScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(statusTitle, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = statusColor, letterSpacing = 0.6.sp)
                         }
-                        Text("LIVE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = SatarkMuted)
+                        Text("LIVE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.tertiaryText)
                     }
 
                     Spacer(Modifier.height(15.dp))
@@ -166,11 +240,11 @@ fun DashboardScreen(
                                     fontSize = 56.sp,
                                     lineHeight = 56.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = SatarkNavy
+                                    color = LocalSatarkColors.current.primaryText
                                 )
-                                Text(" / 100", fontSize = 16.sp, color = SatarkMuted, modifier = Modifier.padding(bottom = 8.dp))
+                                Text(" / 100", fontSize = 16.sp, color = LocalSatarkColors.current.tertiaryText, modifier = Modifier.padding(bottom = 8.dp))
                             }
-                            Text("Real-time safety score", fontSize = 12.sp, color = SatarkMuted)
+                            Text("Real-time safety score", fontSize = 12.sp, color = LocalSatarkColors.current.tertiaryText)
                         }
 
                         Box(
@@ -198,13 +272,13 @@ fun DashboardScreen(
                         progress = { currentRisk.overallScore.coerceIn(0, 100) / 100f },
                         modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)),
                         color = statusColor,
-                        trackColor = SatarkPage
+                        trackColor = LocalSatarkColors.current.background
                     )
 
                     Spacer(Modifier.height(15.dp))
-                    Text(currentRisk.primaryThreatFactor, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SatarkText)
+                    Text(currentRisk.primaryThreatFactor, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
                     Spacer(Modifier.height(4.dp))
-                    Text(statusDescription, fontSize = 11.sp, lineHeight = 17.sp, color = SatarkMuted)
+                    Text(statusDescription, fontSize = 11.sp, lineHeight = 17.sp, color = LocalSatarkColors.current.tertiaryText)
                     Spacer(Modifier.height(8.dp))
                     Text("Recommended: ${currentRisk.recommendedAction}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = statusColor)
                 }
@@ -219,9 +293,17 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Live alerts", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
-                    Surface(shape = RoundedCornerShape(50), color = SatarkRed.copy(alpha = 0.08f)) {
-                        Text("${threats.size} active", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = SatarkRed)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Live alerts", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
+                        Surface(shape = RoundedCornerShape(50), color = LocalSatarkColors.current.danger.copy(alpha = 0.08f)) {
+                            Text("${threats.size} active", modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.danger)
+                        }
+                    }
+                    TextButton(onClick = onNavigateToAlerts, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("View all", color = LocalSatarkColors.current.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
             }
@@ -233,8 +315,8 @@ fun DashboardScreen(
                         Card(
                             modifier = Modifier.width(230.dp).height(86.dp).clickable { viewModel.inspectThreat(threat) }.testTag("threat_card_${threat.id}"),
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                            border = BorderStroke(1.dp, SatarkBorder)
+                            colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border)
                         ) {
                             Row(Modifier.fillMaxSize().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -252,7 +334,7 @@ fun DashboardScreen(
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(threat.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SatarkText, maxLines = 2)
+                                    Text(threat.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText, maxLines = 2)
                                     Spacer(Modifier.height(5.dp))
                                     Text(threat.level.label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = threatColor)
                                 }
@@ -268,7 +350,7 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth().testTag("dashboard_sos_button"),
                 shape = RoundedCornerShape(21.dp),
-                colors = CardDefaults.cardColors(containerColor = SatarkRed)
+                colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.danger)
             ) {
                 Row(
                     Modifier
@@ -293,7 +375,7 @@ fun DashboardScreen(
         // Quick actions - horizontal carousel
         item {
             Column {
-                Text("Quick actions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Quick actions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 8.dp)) {
                     item {
@@ -301,15 +383,15 @@ fun DashboardScreen(
                             title = "Fake Call",
                             icon = Icons.AutoMirrored.Filled.PhoneCallback,
                             modifier = Modifier.testTag("action_fake_call"),
-                            onClick = { viewModel.triggerFakeCall("Dad (Family)") }
+                            onClick = { showFakeCallLauncher = true }
                         )
                     }
                     item {
                         PremiumActionCard(
-                            title = "Safer Routes",
-                            icon = Icons.AutoMirrored.Filled.AltRoute,
-                            modifier = Modifier.testTag("action_safe_routes"),
-                            onClick = onNavigateToRoutes
+                            title = "Live Alerts",
+                            icon = Icons.Default.NotificationsActive,
+                            modifier = Modifier.testTag("action_live_alerts"),
+                            onClick = onNavigateToAlerts
                         )
                     }
                     item {
@@ -340,11 +422,11 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Nearby safe places", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
-                    Text("Places you can reach quickly", fontSize = 10.sp, color = SatarkMuted)
+                    Text("Nearby safe places", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
+                    Text("Places you can reach quickly", fontSize = 10.sp, color = LocalSatarkColors.current.tertiaryText)
                 }
                 TextButton(onClick = onNavigateToMap, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text("View all", color = SatarkBlue, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    Text("View all", color = LocalSatarkColors.current.primary, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                 }
             }
         }
@@ -354,13 +436,13 @@ fun DashboardScreen(
                 Card(
                     Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(17.dp),
-                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                    border = BorderStroke(1.dp, SatarkBorder)
+                    colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.border)
                 ) {
                     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocationOn, null, tint = SatarkBlue, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Default.LocationOn, null, tint = LocalSatarkColors.current.primary, modifier = Modifier.size(21.dp))
                         Spacer(Modifier.width(9.dp))
-                        Text("Open Safety Map to discover nearby places.", fontSize = 11.sp, color = SatarkMuted)
+                        Text("Open Safety Map to discover nearby places.", fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
                     }
                 }
             }
@@ -371,24 +453,24 @@ fun DashboardScreen(
                         Card(
                             modifier = Modifier.width(205.dp).height(92.dp).testTag("safe_place_${place.id}"),
                             shape = RoundedCornerShape(17.dp),
-                            colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                            border = BorderStroke(1.dp, SatarkBorder)
+                            colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border)
                         ) {
                             Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(32.dp).clip(CircleShape).background(SatarkGreen.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(32.dp).clip(CircleShape).background(LocalSatarkColors.current.success.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
                                         Icon(
                                             if (place.category == "POLICE") Icons.Default.LocalPolice else Icons.Default.LocalHospital,
                                             null,
-                                            tint = SatarkGreen,
+                                            tint = LocalSatarkColors.current.success,
                                             modifier = Modifier.size(17.dp)
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Text(place.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SatarkText, maxLines = 2)
+                                    Text(place.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText, maxLines = 2)
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${place.distanceMeters}m away", fontSize = 9.sp, color = SatarkGreen, fontWeight = FontWeight.SemiBold)
+                                    Text("${place.distanceMeters}m away", fontSize = 9.sp, color = LocalSatarkColors.current.success, fontWeight = FontWeight.SemiBold)
                                     TextButton(
                                         onClick = { viewModel.triggerDialer(context, place.phone) },
                                         modifier = Modifier.height(28.dp).testTag("quick_dial_${place.id}"),
@@ -411,34 +493,34 @@ fun DashboardScreen(
             Card(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                border = BorderStroke(1.dp, SatarkBorder)
+                colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                border = BorderStroke(1.dp, LocalSatarkColors.current.border)
             ) {
                 Column(Modifier.padding(15.dp)) {
                     Row(
                         Modifier.fillMaxWidth().clickable { showDiagnostics = !showDiagnostics },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(SatarkLightCyan), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Insights, null, tint = SatarkCyan, modifier = Modifier.size(19.dp))
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(LocalSatarkColors.current.primaryLight), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Insights, null, tint = LocalSatarkColors.current.primary, modifier = Modifier.size(19.dp))
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Sensor insights", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SatarkText)
-                            Text("ML context & testing", fontSize = 10.sp, color = SatarkMuted)
+                            Text("Sensor insights", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
+                            Text("ML context & testing", fontSize = 10.sp, color = LocalSatarkColors.current.tertiaryText)
                         }
                         Icon(
                             if (showDiagnostics) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             null,
-                            tint = SatarkMuted
+                            tint = LocalSatarkColors.current.tertiaryText
                         )
                     }
 
                     if (showDiagnostics) {
                         Spacer(Modifier.height(13.dp))
-                        HorizontalDivider(color = SatarkBorder)
+                        HorizontalDivider(color = LocalSatarkColors.current.border)
                         Spacer(Modifier.height(12.dp))
-                        Text("Testing", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SatarkText)
+                        Text("Testing", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = LocalSatarkColors.current.primaryText)
                         Spacer(Modifier.height(7.dp))
                         val simulationPresets = listOf(
                             "Normal Safe Transit",
@@ -486,6 +568,27 @@ fun DashboardScreen(
             }
         )
     }
+
+    if (showFakeCallLauncher) {
+        FakeCallLauncherDialog(
+            onTriggerCall = { delaySeconds, callerName, relation ->
+                viewModel.triggerFakeCall(delaySeconds, callerName, relation)
+                showFakeCallLauncher = false
+            },
+            onDismiss = {
+                showFakeCallLauncher = false
+            }
+        )
+    }
+
+    if (inspectedThreat != null) {
+        ActiveThreatDetailDialog(
+            threat = inspectedThreat!!,
+            onDismiss = {
+                viewModel.clearInspectedThreat()
+            }
+        )
+    }
 }
 
 @Composable
@@ -501,8 +604,8 @@ private fun PremiumActionCard(
             .height(104.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SatarkLightCyan),
-        border = BorderStroke(1.dp, Color(0xFFC5EEF2)),
+        colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.primaryLight),
+        border = BorderStroke(1.dp, LocalSatarkColors.current.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -510,12 +613,12 @@ private fun PremiumActionCard(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.72f)),
+                Modifier.size(38.dp).clip(CircleShape).background(LocalSatarkColors.current.surface.copy(alpha = 0.72f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = SatarkNavy, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = LocalSatarkColors.current.primaryText, modifier = Modifier.size(20.dp))
             }
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SatarkNavy, maxLines = 1)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText, maxLines = 1)
         }
     }
 }
@@ -525,16 +628,16 @@ private fun SensorMetricPill(label: String, value: String, modifier: Modifier = 
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(11.dp),
-        color = SatarkPage,
-        border = BorderStroke(1.dp, SatarkBorder)
+        color = LocalSatarkColors.current.background,
+        border = BorderStroke(1.dp, LocalSatarkColors.current.border)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, fontSize = 8.sp, color = SatarkMuted)
+            Text(label, fontSize = 8.sp, color = LocalSatarkColors.current.tertiaryText)
             Spacer(Modifier.height(2.dp))
-            Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SatarkText)
+            Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
         }
     }
 }

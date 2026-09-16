@@ -66,6 +66,7 @@ class BluffCallManager(
     val availableScripts: List<BluffConversationScript> = listOf(
         getDefaultScript("Dad (Family)", "Parent"),
         getDefaultScript("Mom (Home)", "Parent"),
+        getDefaultScript("Boss (Office Lead)", "Work"),
         getDefaultScript("Ayush (Friend / Car Waiting)", "Friend"),
         getDefaultScript("Inspector Sharma (Patrol PCR)", "Police Control")
     )
@@ -202,6 +203,13 @@ class BluffCallManager(
                 "Stay right under the streetlight in front of the gate. Do not go into the alley.",
                 "Keep the call running, we will be there in literally 2 minutes.",
                 "I see the main gate security light now. Look toward the left."
+            )
+            name.contains("Boss", ignoreCase = true) || name.contains("Office", ignoreCase = true) -> listOf(
+                "Hi, where are you right now? We need you on the emergency review call.",
+                "I have the cab dispatch tracking your location. Are you on the main road?",
+                "Do not wait around in the dark. Walk straight to the pick-up spot.",
+                "Keep this line connected until the company car arrives.",
+                "Driver says he is 100 meters away with hazards flashing."
             )
             name.contains("Friend", ignoreCase = true) || name.contains("Ayush", ignoreCase = true) -> listOf(
                 "Hey bro! Where are you? I've been waiting near the auto stand for 5 minutes.",

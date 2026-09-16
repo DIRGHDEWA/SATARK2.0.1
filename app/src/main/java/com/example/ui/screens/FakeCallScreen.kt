@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalSatarkColors
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +27,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.SatarkViewModel
 import com.example.ui.theme.SatarkDangerRed
 import com.example.ui.theme.SatarkDeepNavy
-import com.example.ui.theme.SatarkSafeGreen
-import com.example.ui.theme.SatarkSafetyTeal
 
 @Composable
 fun FakeCallScreen(
@@ -79,7 +79,7 @@ fun FakeCallScreen(
                         .scale(if (!isAnswered) pulseScale else 1f)
                         .clip(CircleShape)
                         .background(Color(0xFF1E293B))
-                        .border(2.dp, SatarkSafetyTeal.copy(alpha = 0.5f), CircleShape),
+                        .border(2.dp, LocalSatarkColors.current.primary.copy(alpha = 0.5f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -112,7 +112,7 @@ fun FakeCallScreen(
                 Text(
                     text = if (!isAnswered) "Incoming Call..." else String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60),
                     fontSize = 16.sp,
-                    color = if (!isAnswered) Color(0xFF94A3B8) else SatarkSafeGreen,
+                    color = if (!isAnswered) Color(0xFF94A3B8) else LocalSatarkColors.current.success,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -124,7 +124,7 @@ fun FakeCallScreen(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF131C2E)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, SatarkSafetyTeal.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .border(1.dp, LocalSatarkColors.current.primary.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                         .testTag("simulated_dialogue_card")
                 ) {
                     Column(
@@ -137,13 +137,13 @@ fun FakeCallScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = SatarkSafetyTeal, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = LocalSatarkColors.current.primary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Audio Dialogue Script (${scriptIndex + 1}/${script.lines.size})",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    color = SatarkSafetyTeal
+                                    color = LocalSatarkColors.current.primary
                                 )
                             }
                             if (scriptIndex < script.lines.size - 1) {
@@ -151,7 +151,7 @@ fun FakeCallScreen(
                                     onClick = { bcm.advanceScript() },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Next Line ▶", fontSize = 11.sp, color = SatarkSafetyTeal)
+                                    Text("Next Line ▶", fontSize = 11.sp, color = LocalSatarkColors.current.primary)
                                 }
                             }
                         }
@@ -231,7 +231,7 @@ fun FakeCallScreen(
                                 modifier = Modifier
                                     .size(68.dp)
                                     .clip(CircleShape)
-                                    .background(SatarkSafeGreen)
+                                    .background(LocalSatarkColors.current.success)
                                     .testTag("answer_call_button")
                             ) {
                                 Icon(Icons.Default.Call, contentDescription = "Answer", tint = Color.White, modifier = Modifier.size(32.dp))
@@ -280,12 +280,12 @@ fun FakeCallScreen(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(if (isSpeakerOn) SatarkSafetyTeal.copy(alpha = 0.3f) else Color(0xFF1E293B))
+                                .background(if (isSpeakerOn) LocalSatarkColors.current.primary.copy(alpha = 0.3f) else Color(0xFF1E293B))
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = "Speaker",
-                                tint = if (isSpeakerOn) SatarkSafetyTeal else Color.White
+                                tint = if (isSpeakerOn) LocalSatarkColors.current.primary else Color.White
                             )
                         }
                     }

@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,9 +23,16 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    org.maplibre.android.MapLibre.getInstance(this)
     enableEdgeToEdge()
     setContent {
-      MyApplicationTheme {
+      val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+      val darkTheme = when (themeMode) {
+          com.example.data.repository.ThemeMode.LIGHT -> false
+          com.example.data.repository.ThemeMode.DARK -> true
+          com.example.data.repository.ThemeMode.SYSTEM_DEFAULT -> androidx.compose.foundation.isSystemInDarkTheme()
+      }
+      MyApplicationTheme(darkTheme = darkTheme) {
         Surface(
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background

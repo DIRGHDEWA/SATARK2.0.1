@@ -128,57 +128,25 @@ class GeminiSafetyService {
      * AI Safety Assistant for live Q&A, safety precautions, and emergency guidance.
      */
     suspend fun askSafetyAssistant(query: String): String = withContext(Dispatchers.IO) {
-        if (isApiKeyAvailable) {
-            try {
-                val systemPrompt = """
-                    You are SATARK AI Safety Assistant, an empathetic, calm, and highly practical safety companion built for commuters, women travelling alone, college students, and senior citizens.
-                    Guidelines:
-                    - Give calm, immediate, actionable steps.
-                    - If there is an imminent physical threat, always instruct the user first to reach public lit spaces, trigger SATARK SOS, or dial 112 (Universal Emergency).
-                    - Never claim 100% safety guarantees. Do not invent non-existent police booths or CCTV cameras.
-                    - Keep your response clear, concise (2-4 bullet points), and reassuring.
-                """.trimIndent()
-
-                val prompt = "$systemPrompt\n\nUser Question: $query"
-                return@withContext callGeminiRaw(prompt)
-            } catch (e: Exception) {
-                Log.e("GeminiSafetyService", "Failed to get response from Gemini", e)
-            }
+        if (!isApiKeyAvailable) {
+            throw RuntimeException("Gemini API key is not configured. Please add your GEMINI_API_KEY to Secrets.")
         }
 
-        // Context-aware deterministic fallback
-        val q = query.lowercase()
-        return@withContext when {
-            q.contains("follow") || q.contains("stalk") || q.contains("behind") -> """
-                Immediate Actions If You Suspect You Are Being Followed:
-                1. Change Direction & Cross the Road: Confirm if the person is deliberately matching your path.
-                2. Move Towards Crowds: Enter an open convenience store, cafe, hotel lobby, or metro station.
-                3. Use the SATARK Fake Call: Tap "Fake Call" in the dashboard to simulate an incoming call and speak loudly ("Yes, I'm right outside, come pick me up").
-                4. Call Emergency: If threat escalates, dial 112 immediately or press SATARK SOS to alert your guardians.
+        try {
+            val systemPrompt = """
+                You are SATARK AI Safety Assistant, an empathetic, calm, and highly practical safety companion built for commuters, women travelling alone, college students, and senior citizens.
+                Guidelines:
+                - Give calm, immediate, actionable steps.
+                - If there is an imminent physical threat, always instruct the user first to reach public lit spaces, trigger SATARK SOS, or dial 112 (Universal Emergency).
+                - Never claim 100% safety guarantees. Do not invent non-existent police booths or CCTV cameras.
+                - Keep your response clear, concise (2-4 bullet points), and reassuring.
             """.trimIndent()
 
-            q.contains("night") || q.contains("late") || q.contains("alone") || q.contains("travel") -> """
-                Late-Night Travel Safety Checklist:
-                1. Share Live Location: Activate Guardian Live Sharing with your configured contacts.
-                2. Stick to Illuminated Arteries: Follow SATARK's Recommended Safer Route with high lighting and police presence.
-                3. Keep One Ear Free: Never wear noise-cancelling headphones while walking at night.
-                4. Keep Phone Ready: Ensure at least 20% battery or enable power-saving mode.
-            """.trimIndent()
-
-            q.contains("score") || q.contains("formula") || q.contains("how it works") -> """
-                SATARK Risk Scoring Transparency:
-                - Route Risk Score = 0.40(Incident Risk) + 0.25(Lighting Risk) + 0.20(Time Risk) + 0.15(Lack of Assistance).
-                - On-Device Autonomous Risk Engine: Continuously analyzes a 15-dimensional vector (accelerometer motion, tilt, light levels, ambient decibels, time of night) locally via a compact 15-64-32-1 neural model without streaming personal telemetry to the cloud.
-                - We never label a route "100% safe" — all scores represent comparative risk mitigation based on verified indicators.
-            """.trimIndent()
-
-            else -> """
-                SATARK Safety Assistant:
-                - Stay alert to your immediate surroundings and trust your instincts.
-                - In any critical emergency, immediately tap the SOS Emergency Action button or dial 112 (India Universal Emergency).
-                - For women's helpline assistance, dial 1091.
-                - Keep your emergency contacts updated in the SATARK Profile tab.
-            """.trimIndent()
+            val prompt = "$systemPrompt\n\nUser Question: $query"
+            return@withContext callGeminiRaw(prompt)
+        } catch (e: Exception) {
+            Log.e("GeminiSafetyService", "Failed to get response from Gemini", e)
+            throw RuntimeException("Failed to reach SATARK AI: ${e.message}")
         }
     }
 

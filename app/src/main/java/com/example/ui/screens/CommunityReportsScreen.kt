@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalSatarkColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.DangerReport
 import com.example.ui.SatarkViewModel
 import com.example.ui.components.AddReportDialog
+import com.example.ui.components.SatarkCenteredHeader
 import com.example.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,12 +48,13 @@ fun CommunityReportsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize().testTag("community_reports_screen"),
+        containerColor = LocalSatarkColors.current.background,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
+                containerColor = LocalSatarkColors.current.primary,
                 contentColor = Color.White,
-                modifier = Modifier.padding(bottom = 75.dp).testTag("report_danger_fab")
+                modifier = Modifier.padding(bottom = 92.dp).testTag("report_danger_fab")
             ) {
                 Icon(Icons.Default.AddLocationAlt, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -63,15 +67,14 @@ fun CommunityReportsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 125.dp)
         ) {
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Community Danger Intelligence",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                SatarkCenteredHeader()
+            }
+
+            item {
                 Text(
                     text = "Crowdsourced, moderated, and AI-verified incident records. Keep fellow citizens alert.",
                     style = MaterialTheme.typography.bodySmall,
@@ -81,30 +84,66 @@ fun CommunityReportsScreen(
 
             // Filter Chips Row
             item {
-                Row(
+                androidx.compose.foundation.lazy.LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(
-                        selected = selectedCategoryFilter == "ALL",
-                        onClick = { selectedCategoryFilter = "ALL" },
-                        label = { Text("All (${reports.size})", fontSize = 11.sp) }
-                    )
-                    FilterChip(
-                        selected = selectedCategoryFilter == "Light",
-                        onClick = { selectedCategoryFilter = "Light" },
-                        label = { Text("Lighting", fontSize = 11.sp) }
-                    )
-                    FilterChip(
-                        selected = selectedCategoryFilter == "Harass",
-                        onClick = { selectedCategoryFilter = "Harass" },
-                        label = { Text("Harassment", fontSize = 11.sp) }
-                    )
-                    FilterChip(
-                        selected = selectedCategoryFilter == "Desolate",
-                        onClick = { selectedCategoryFilter = "Desolate" },
-                        label = { Text("Desolate", fontSize = 11.sp) }
-                    )
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "ALL",
+                            onClick = { selectedCategoryFilter = "ALL" },
+                            label = { Text("All (${reports.size})", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Light",
+                            onClick = { selectedCategoryFilter = "Light" },
+                            label = { Text("Lighting", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Harass",
+                            onClick = { selectedCategoryFilter = "Harass" },
+                            label = { Text("Harassment", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Threat",
+                            onClick = { selectedCategoryFilter = "Threat" },
+                            label = { Text("Physical Threat", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Stalking",
+                            onClick = { selectedCategoryFilter = "Stalking" },
+                            label = { Text("Stalking", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Suspicious",
+                            onClick = { selectedCategoryFilter = "Suspicious" },
+                            label = { Text("Suspicious", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Desolate",
+                            onClick = { selectedCategoryFilter = "Desolate" },
+                            label = { Text("Desolate", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedCategoryFilter == "Road",
+                            onClick = { selectedCategoryFilter = "Road" },
+                            label = { Text("Road/Infra", fontSize = 11.sp) }
+                        )
+                    }
                 }
             }
 
@@ -127,7 +166,7 @@ fun CommunityReportsScreen(
                             Icon(
                                 Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = SatarkSafeGreen,
+                                tint = LocalSatarkColors.current.success,
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -150,8 +189,8 @@ fun CommunityReportsScreen(
             items(filteredReports) { report ->
                 val severityColor = when (report.severity) {
                     "HIGH" -> SatarkDangerRed
-                    "MEDIUM" -> SatarkWarningAmber
-                    else -> SatarkCyan
+                    "MEDIUM" -> LocalSatarkColors.current.warning
+                    else -> LocalSatarkColors.current.primary
                 }
 
                 val timeFormat = remember { SimpleDateFormat("hh:mm a, dd MMM", Locale.getDefault()) }
@@ -254,7 +293,7 @@ fun CommunityReportsScreen(
                                     Icon(
                                         Icons.Default.AutoAwesome,
                                         contentDescription = null,
-                                        tint = SatarkCyan,
+                                        tint = LocalSatarkColors.current.primary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))

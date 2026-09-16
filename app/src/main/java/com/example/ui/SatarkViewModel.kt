@@ -80,6 +80,8 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val bluffCallManager = BluffCallManager(application, viewModelScope)
     val userProfileRepo = UserProfileRepository(application)
     val userProfile: StateFlow<UserProfile> = userProfileRepo.profile
+    val themeRepo = com.example.data.repository.ThemeRepository(application)
+    val themeMode: StateFlow<com.example.data.repository.ThemeMode> = themeRepo.themeMode
 
     // Real Hardware & Telephony Managers
     val emergencyLocationManager = EmergencyLocationManager(application)
@@ -660,10 +662,16 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             _isChatLoading.value = true
-            val reply = geminiService.askSafetyAssistant(query)
-            val aiMsg = ChatMessage(sender = "AI", message = reply)
-            _chatMessages.value = _chatMessages.value + aiMsg
-            _isChatLoading.value = false
+            try {
+                val reply = geminiService.askSafetyAssistant(query)
+                val aiMsg = ChatMessage(sender = "AI", message = reply)
+                _chatMessages.value = _chatMessages.value + aiMsg
+            } catch (e: Exception) {
+                val aiMsg = ChatMessage(sender = "AI_ERROR", message = e.message ?: "Failed to reach AI.")
+                _chatMessages.value = _chatMessages.value + aiMsg
+            } finally {
+                _isChatLoading.value = false
+            }
         }
     }
 
@@ -677,11 +685,20 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun triggerFakeCall(callerName: String = "Dad (Family)") {
+        triggerFakeCall(0, callerName, "Family")
+    }
+
+    fun triggerFakeCall(delaySeconds: Int, callerName: String, relation: String = "Family") {
         _fakeCallCallerName.value = callerName
-        _isFakeCallActive.value = true
+        bluffCallManager.scheduleBluffCall(delaySeconds, callerName, relation)
+        if (delaySeconds <= 0) {
+            _isFakeCallActive.value = true
+        }
     }
 
     fun dismissFakeCall() {
+        bluffCallManager.endCall()
+        bluffCallManager.cancelScheduled()
         _isFakeCallActive.value = false
     }
 

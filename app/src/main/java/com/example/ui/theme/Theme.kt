@@ -1,5 +1,7 @@
 package com.example.ui.theme
 
+import com.example.ui.theme.LocalSatarkColors
+
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +11,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+
+import androidx.compose.runtime.CompositionLocalProvider
 
 private val DarkColorScheme =
   darkColorScheme(
@@ -64,5 +68,9 @@ fun MyApplicationTheme(
       else -> LightColorScheme
     }
 
-  MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+  val satarkColors = if (darkTheme) DarkSatarkColors else LightSatarkColors
+
+  CompositionLocalProvider(LocalSatarkColors provides satarkColors) {
+    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+  }
 }
