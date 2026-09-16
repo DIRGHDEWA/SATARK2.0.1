@@ -218,6 +218,7 @@ private fun CentralSosButton(
     onSosClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -234,40 +235,38 @@ private fun CentralSosButton(
         label = "sos_glow"
     )
 
-    // Holographic iridescent glow gradient
+    // Holographic iridescent glow gradient (Subtle halo)
     val holographicGradient = Brush.radialGradient(
         colors = listOf(
-            Color(0xFF67E8F9).copy(alpha = 0.50f * glowAlpha),
-            Color(0xFFA78BFA).copy(alpha = 0.40f * glowAlpha),
-            Color(0xFFF472B6).copy(alpha = 0.30f * glowAlpha),
-            Color(0xFF60A5FA).copy(alpha = 0.10f * glowAlpha),
+            LocalSatarkColors.current.primary.copy(alpha = 0.50f * glowAlpha),
+            LocalSatarkColors.current.danger.copy(alpha = 0.30f * glowAlpha),
             Color.Transparent
         )
     )
 
     Box(
         modifier = modifier
-            .size(86.dp)
+            .size(90.dp)
             .testTag("center_floating_sos_container"),
         contentAlignment = Alignment.Center
     ) {
         // Holographic Concentric Glow Aura
         Box(
             modifier = Modifier
-                .size(86.dp)
+                .size(90.dp)
                 .clip(CircleShape)
                 .background(holographicGradient)
         )
         
-        // Raised Central SOS Button
+        // Raised Central SOS Button Container
         Surface(
             shape = CircleShape,
             color = LocalSatarkColors.current.surface,
-            border = BorderStroke(3.dp, LocalSatarkColors.current.border),
+            border = BorderStroke(2.dp, LocalSatarkColors.current.border),
             shadowElevation = 12.dp,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .size(70.dp)
+                .size(72.dp)
                 .graphicsLayer(scaleX = scale, scaleY = scale)
                 .clip(CircleShape)
                 .clickable(
@@ -281,20 +280,34 @@ private fun CentralSosButton(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(LocalSatarkColors.current.danger),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "SOS",
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp,
-                        letterSpacing = 1.sp
+                // Uploaded SATARK Logo
+                // The user must upload the image to app/src/main/res/drawable/satark_logo.png
+                val logoId = context.resources.getIdentifier("satark_logo", "drawable", context.packageName)
+                if (logoId != 0) {
+                    Image(
+                        painter = painterResource(id = logoId),
+                        contentDescription = "SATARK SOS Emergency Button",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(4.dp)
                     )
+                } else {
+                    // Fallback if the logo is not yet uploaded
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(LocalSatarkColors.current.surfaceSecondary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "UPLOAD\nLOGO",
+                            color = LocalSatarkColors.current.primaryText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
                 }
             }
         }
