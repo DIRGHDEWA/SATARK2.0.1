@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Looper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,110 +118,72 @@ fun SafetyMapScreen(
             fusedLocationClient.removeLocationUpdates(locationCallback)
         }
     }
-
-    // ---------------------------------------------------------
-    // NEARBY PLACES STATE & MAP BINDING
-    // ---------------------------------------------------------
-
-    var nearbyPlaces by remember {
-        mutableStateOf<List<NearbyPlace>>(emptyList())
-    }
-    var mapLibreMap by remember {
-        mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null)
-    }
-    var isStyleLoaded by remember {
-        mutableStateOf(false)
-    }
-
-    // Fetch places whenever live location changes
-    // Track the location where we last triggered a network fetch
-    var lastFetchedLocation by remember { mutableStateOf<Location?>(null) }
-
-    LaunchedEffect(currentLocation) {
-        val location = currentLocation ?: return@LaunchedEffect
-
-        // Check if we moved at least 250 meters since the last fetch
-        val distanceMoved = lastFetchedLocation?.distanceTo(location) ?: Float.MAX_VALUE
-
-        if (distanceMoved >= 250f) {
-            val places = OverpassService.getNearbyPlaces(
-                latitude = location.latitude,
-                longitude = location.longitude
-            )
-
-            // Only overwrite places if the response was successful and not empty
-            if (places.isNotEmpty()) {
-                nearbyPlaces = places
-                lastFetchedLocation = location
-            }
-        }
-    }
-
-    // Push coordinates to the map once style is ready or new places arrive
-    LaunchedEffect(nearbyPlaces, isStyleLoaded) {
-        if (!isStyleLoaded) return@LaunchedEffect
-
-        mapLibreMap?.getStyle { style ->
-            val source = style.getSourceAs<GeoJsonSource>("nearby-places-source") ?: return@getStyle
-
-            val features = nearbyPlaces.map { place ->
-                Feature.fromGeometry(
-                    Point.fromLngLat(
-                        place.longitude,
-                        place.latitude
-                    )
-                )
-            }
-
-            source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
-        }
-    }
-    // ---------------------------------------------------------
-    // ROUTE TO SELECTED PLACE
+// ---------------------------------------------------------
+    // NEARBY PLACES & ROUTING STATE (MAIN-THREAD SAFE)
     // ---------------------------------------------------------
 
+    var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var selectedPlace by remember { mutableStateOf<NearbyPlace?>(null) }
     var routePoints by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
 
-    // Automatically select the nearest safe place when nearbyPlaces loads
-    LaunchedEffect(nearbyPlaces) {
-        if (nearbyPlaces.isNotEmpty() && selectedPlace == null) {
-            selectedPlace = nearbyPlaces.first()
+    var mapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    var hasFetchedInitialPlaces by remember { mutableStateOf(false) }
+
+    fun refreshMapLayers() {
+        mapInstance?.getStyle { style ->
+            val placesSource = style.getSourceAs<GeoJsonSource>("nearby-places-source")
+            val routeSource = style.getSourceAs<GeoJsonSource>("route-source")
+
+            if (nearbyPlaces.isNotEmpty()) {
+                val placeFeatures = nearbyPlaces.map { place ->
+                    Feature.fromGeometry(Point.fromLngLat(place.longitude, place.latitude))
+                }.toTypedArray()
+                placesSource?.setGeoJson(FeatureCollection.fromFeatures(placeFeatures))
+            }
+
+            if (routePoints.isNotEmpty()) {
+                val pointList = routePoints.map { Point.fromLngLat(it.second, it.first) }
+                val lineGeometry = org.maplibre.geojson.LineString.fromLngLats(pointList)
+                routeSource?.setGeoJson(FeatureCollection.fromFeature(Feature.fromGeometry(lineGeometry)))
+            } else {
+                routeSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            }
         }
     }
 
-    // Fetch route whenever a place is selected or location updates
-    LaunchedEffect(selectedPlace, currentLocation) {
+    // 1. Run ONCE on GPS lock to prevent the 7-second network spam
+    LaunchedEffect(currentLocation != null) {
+        val location = currentLocation ?: return@LaunchedEffect
+        if (hasFetchedInitialPlaces) return@LaunchedEffect
+        hasFetchedInitialPlaces = true
+
+        val places = OverpassService.getNearbyPlaces(
+            latitude = location.latitude,
+            longitude = location.longitude
+        )
+
+        withContext(Dispatchers.Main) {
+            nearbyPlaces = places
+            selectedPlace = places.firstOrNull()
+            refreshMapLayers()
+        }
+    }
+
+    // 2. Query route on background thread, push to map on UI thread
+    LaunchedEffect(selectedPlace) {
         val dest = selectedPlace ?: return@LaunchedEffect
         val curr = currentLocation ?: return@LaunchedEffect
 
-        routePoints = RoutingService.getRouteCoordinates(
+        val points = RoutingService.getRouteCoordinates(
             startLat = curr.latitude,
             startLng = curr.longitude,
             destLat = dest.latitude,
             destLng = dest.longitude
         )
-    }
 
-    // Push the route line onto the MapLibre map
-    LaunchedEffect(routePoints, isStyleLoaded) {
-        if (!isStyleLoaded) return@LaunchedEffect
-
-        mapLibreMap?.getStyle { style ->
-            val source = style.getSourceAs<GeoJsonSource>("route-source") ?: return@getStyle
-
-            if (routePoints.isEmpty()) {
-                source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-                return@getStyle
-            }
-
-            // it.second is Longitude, it.first is Latitude
-            val pointList = routePoints.map { Point.fromLngLat(it.second, it.first) }
-            val lineString = org.maplibre.geojson.LineString.fromLngLats(pointList)
-
-            // Wrap the feature properly in a FeatureCollection
-            val featureCollection = FeatureCollection.fromFeature(Feature.fromGeometry(lineString))
-            source.setGeoJson(featureCollection)
+        withContext(Dispatchers.Main) {
+            routePoints = points
+            refreshMapLayers()
         }
     }
 
@@ -280,6 +244,10 @@ fun SafetyMapScreen(
         // MAP
         // -----------------------------------------------------
 
+        // -----------------------------------------------------
+        // MAP
+        // -----------------------------------------------------
+
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -290,14 +258,21 @@ fun SafetyMapScreen(
                     onResume()
 
                     getMapAsync { map ->
-                        mapLibreMap = map
+                        mapInstance = map
 
                         map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
-                            // Center position
-                            map.cameraPosition = CameraPosition.Builder()
-                                .target(LatLng(28.6139, 77.2090))
-                                .zoom(15.0)
-                                .build()
+                            // Center Camera on User
+                            currentLocation?.let { loc ->
+                                map.cameraPosition = CameraPosition.Builder()
+                                    .target(LatLng(loc.latitude, loc.longitude))
+                                    .zoom(14.5)
+                                    .build()
+                            } ?: run {
+                                map.cameraPosition = CameraPosition.Builder()
+                                    .target(LatLng(28.6139, 77.2090))
+                                    .zoom(14.0)
+                                    .build()
+                            }
 
                             // Live location blue dot
                             if (
@@ -312,9 +287,7 @@ fun SafetyMapScreen(
                             ) {
                                 map.locationComponent.apply {
                                     activateLocationComponent(
-                                        LocationComponentActivationOptions
-                                            .builder(ctx, style)
-                                            .build()
+                                        LocationComponentActivationOptions.builder(ctx, style).build()
                                     )
                                     isLocationComponentEnabled = true
                                     cameraMode = CameraMode.TRACKING
@@ -322,47 +295,44 @@ fun SafetyMapScreen(
                                 }
                             }
 
-                            // Initialize GeoJson Source
-                            if (style.getSource("nearby-places-source") == null) {
-                                style.addSource(
-                                    GeoJsonSource(
-                                        "nearby-places-source",
-                                        FeatureCollection.fromFeatures(emptyArray())
-                                    )
-                                )
-                            }
+                            // 1. SAFE PLACES (GREEN DOTS)
+                            val initialPlaces = nearbyPlaces.map { place ->
+                                Feature.fromGeometry(Point.fromLngLat(place.longitude, place.latitude))
+                            }.toTypedArray()
 
-                            // Initialize Green Dot Layer
-                            if (style.getLayer("nearby-places-layer") == null) {
-                                val layer = CircleLayer("nearby-places-layer", "nearby-places-source")
-                                    .withProperties(
-                                        circleColor("#22C55E"),
-                                        circleRadius(7f),
-                                        circleStrokeColor("#FFFFFF"),
-                                        circleStrokeWidth(2f)
-                                    )
-                                style.addLayer(layer)
-                            }
-                            // -------------------------------------------------
-// ROUTE LINE SOURCE & LAYER
-// -------------------------------------------------
-                            if (style.getSource("route-source") == null) {
-                                style.addSource(
-                                    GeoJsonSource("route-source", FeatureCollection.fromFeatures(emptyArray()))
-                                )
-                            }
+                            val placesSource = GeoJsonSource(
+                                "nearby-places-source",
+                                FeatureCollection.fromFeatures(initialPlaces)
+                            )
+                            style.addSource(placesSource)
 
-                            if (style.getLayer("route-layer") == null) {
-                                val routeLayer = org.maplibre.android.style.layers.LineLayer("route-layer", "route-source").withProperties(
-                                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#00E5FF"), // Neon Cyan / Safe blue
-                                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(5f),
+                            val placesLayer = CircleLayer("nearby-places-layer", "nearby-places-source")
+                                .withProperties(
+                                    circleColor("#22C55E"),
+                                    circleRadius(9f),
+                                    circleStrokeColor("#FFFFFF"),
+                                    circleStrokeWidth(2.5f)
+                                )
+                            style.addLayer(placesLayer)
+
+                            // 2. SAFE ROUTE LINE (CYAN)
+                            val routeSource = GeoJsonSource(
+                                "route-source",
+                                FeatureCollection.fromFeatures(emptyArray())
+                            )
+                            style.addSource(routeSource)
+
+                            val routeLayer = org.maplibre.android.style.layers.LineLayer("route-layer", "route-source")
+                                .withProperties(
+                                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#00E5FF"),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(6f),
                                     org.maplibre.android.style.layers.PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
                                     org.maplibre.android.style.layers.PropertyFactory.lineJoin(org.maplibre.android.style.layers.Property.LINE_JOIN_ROUND)
                                 )
-                                style.addLayer(routeLayer)
-                            }
+                            style.addLayer(routeLayer)
 
-                            isStyleLoaded = true
+                            // Trigger an immediate sync in case data arrived before style loaded
+                            refreshMapLayers()
                         }
                     }
                 }
