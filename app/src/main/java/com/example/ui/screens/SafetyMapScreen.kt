@@ -34,6 +34,7 @@ import com.example.data.model.DangerReport
 import com.example.data.model.SafePlace
 import com.example.ui.SatarkViewModel
 import com.example.ui.theme.*
+import com.example.data.RoutingService
 
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -117,56 +118,112 @@ fun SafetyMapScreen(
     }
 
     // ---------------------------------------------------------
-    // NEARBY PLACES
+    // NEARBY PLACES STATE & MAP BINDING
     // ---------------------------------------------------------
 
     var nearbyPlaces by remember {
         mutableStateOf<List<NearbyPlace>>(emptyList())
     }
-    var nearbyPlacesSource by remember {
-        mutableStateOf<GeoJsonSource?>(null)
+    var mapLibreMap by remember {
+        mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null)
+    }
+    var isStyleLoaded by remember {
+        mutableStateOf(false)
     }
 
+    // Fetch places whenever live location changes
+    // Track the location where we last triggered a network fetch
+    var lastFetchedLocation by remember { mutableStateOf<Location?>(null) }
+
     LaunchedEffect(currentLocation) {
-        println("LOCATION EFFECT RUNNING: $currentLocation")
+        val location = currentLocation ?: return@LaunchedEffect
 
-        if (currentLocation == null) return@LaunchedEffect
-        currentLocation?.let { location ->
+        // Check if we moved at least 250 meters since the last fetch
+        val distanceMoved = lastFetchedLocation?.distanceTo(location) ?: Float.MAX_VALUE
 
-            nearbyPlaces = OverpassService.getNearbyPlaces(
+        if (distanceMoved >= 250f) {
+            val places = OverpassService.getNearbyPlaces(
                 latitude = location.latitude,
                 longitude = location.longitude
             )
-            println("NEARBY PLACES: ${nearbyPlaces.size}")
+
+            // Only overwrite places if the response was successful and not empty
+            if (places.isNotEmpty()) {
+                nearbyPlaces = places
+                lastFetchedLocation = location
+            }
         }
     }
 
-    // ---------------------------------------------------------
-    // MAP SOURCE
-    // ---------------------------------------------------------
+    // Push coordinates to the map once style is ready or new places arrive
+    LaunchedEffect(nearbyPlaces, isStyleLoaded) {
+        if (!isStyleLoaded) return@LaunchedEffect
 
+        mapLibreMap?.getStyle { style ->
+            val source = style.getSourceAs<GeoJsonSource>("nearby-places-source") ?: return@getStyle
 
-    // Whenever new places arrive, update the map source.
-    LaunchedEffect(nearbyPlaces, nearbyPlacesSource) {
-
-        val source = nearbyPlacesSource ?: return@LaunchedEffect
-
-        val features = nearbyPlaces.map { place ->
-
-            Feature.fromGeometry(
-                Point.fromLngLat(
-                    place.longitude,
-                    place.latitude
+            val features = nearbyPlaces.map { place ->
+                Feature.fromGeometry(
+                    Point.fromLngLat(
+                        place.longitude,
+                        place.latitude
+                    )
                 )
-            )
-        }
+            }
 
-        source.setGeoJson(
-            FeatureCollection.fromFeatures(
-                features.toTypedArray()
-            )
+            source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        }
+    }
+    // ---------------------------------------------------------
+    // ROUTE TO SELECTED PLACE
+    // ---------------------------------------------------------
+
+    var selectedPlace by remember { mutableStateOf<NearbyPlace?>(null) }
+    var routePoints by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
+
+    // Automatically select the nearest safe place when nearbyPlaces loads
+    LaunchedEffect(nearbyPlaces) {
+        if (nearbyPlaces.isNotEmpty() && selectedPlace == null) {
+            selectedPlace = nearbyPlaces.first()
+        }
+    }
+
+    // Fetch route whenever a place is selected or location updates
+    LaunchedEffect(selectedPlace, currentLocation) {
+        val dest = selectedPlace ?: return@LaunchedEffect
+        val curr = currentLocation ?: return@LaunchedEffect
+
+        routePoints = RoutingService.getRouteCoordinates(
+            startLat = curr.latitude,
+            startLng = curr.longitude,
+            destLat = dest.latitude,
+            destLng = dest.longitude
         )
     }
+
+    // Push the route line onto the MapLibre map
+    LaunchedEffect(routePoints, isStyleLoaded) {
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        mapLibreMap?.getStyle { style ->
+            val source = style.getSourceAs<GeoJsonSource>("route-source") ?: return@getStyle
+
+            if (routePoints.isEmpty()) {
+                source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+                return@getStyle
+            }
+
+            // it.second is Longitude, it.first is Latitude
+            val pointList = routePoints.map { Point.fromLngLat(it.second, it.first) }
+            val lineString = org.maplibre.geojson.LineString.fromLngLats(pointList)
+
+            // Wrap the feature properly in a FeatureCollection
+            val featureCollection = FeatureCollection.fromFeature(Feature.fromGeometry(lineString))
+            source.setGeoJson(featureCollection)
+        }
+    }
+
+
 
     // ---------------------------------------------------------
     // EXISTING SATARK DATA
@@ -225,123 +282,92 @@ fun SafetyMapScreen(
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-
-            factory = { context ->
-
-                MapLibre.getInstance(context)
-
-                MapView(context).apply {
-
+            factory = { ctx ->
+                MapLibre.getInstance(ctx)
+                MapView(ctx).apply {
                     onCreate(null)
+                    onStart()
+                    onResume()
 
                     getMapAsync { map ->
+                        mapLibreMap = map
 
-                        map.setStyle(
-                            "https://tiles.openfreemap.org/styles/liberty"
-                        ) {
+                        map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
+                            // Center position
+                            map.cameraPosition = CameraPosition.Builder()
+                                .target(LatLng(28.6139, 77.2090))
+                                .zoom(15.0)
+                                .build()
 
-                            // Initial camera position
-                            map.cameraPosition =
-                                CameraPosition.Builder()
-                                    .target(
-                                        LatLng(
-                                            28.6139,
-                                            77.2090
-                                        )
-                                    )
-                                    .zoom(15.0)
-                                    .build()
-
-                            // -------------------------------------------------
-                            // LIVE LOCATION DOT
-                            // -------------------------------------------------
-
+                            // Live location blue dot
                             if (
                                 ContextCompat.checkSelfPermission(
-                                    context,
+                                    ctx,
                                     Manifest.permission.ACCESS_FINE_LOCATION
                                 ) == PackageManager.PERMISSION_GRANTED ||
                                 ContextCompat.checkSelfPermission(
-                                    context,
+                                    ctx,
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 ) == PackageManager.PERMISSION_GRANTED
                             ) {
-
                                 map.locationComponent.apply {
-
                                     activateLocationComponent(
                                         LocationComponentActivationOptions
-                                            .builder(
-                                                context,
-                                                map.style!!
-                                            )
+                                            .builder(ctx, style)
                                             .build()
                                     )
-
                                     isLocationComponentEnabled = true
-
-                                    cameraMode =
-                                        CameraMode.TRACKING
-
-                                    renderMode =
-                                        RenderMode.COMPASS
+                                    cameraMode = CameraMode.TRACKING
+                                    renderMode = RenderMode.COMPASS
                                 }
                             }
 
-                            // -------------------------------------------------
-                            // NEARBY PLACES SOURCE
-                            // -------------------------------------------------
-
-                            val source = GeoJsonSource(
-                                "nearby-places-source",
-                                FeatureCollection.fromFeatures(emptyArray())
-                            )
-
-                            map.style?.addSource(source)
-                            nearbyPlacesSource = source
-                            nearbyPlacesSource = source
-
-                            // -------------------------------------------------
-                            // NEARBY PLACES GREEN DOTS
-                            // -------------------------------------------------
-
-                            val layer =
-                                CircleLayer(
-                                    "nearby-places-layer",
-                                    "nearby-places-source"
-                                ).withProperties(
-
-                                    circleColor("#22C55E"),
-
-                                    circleRadius(7f),
-
-                                    circleStrokeColor("#FFFFFF"),
-
-                                    circleStrokeWidth(2f)
+                            // Initialize GeoJson Source
+                            if (style.getSource("nearby-places-source") == null) {
+                                style.addSource(
+                                    GeoJsonSource(
+                                        "nearby-places-source",
+                                        FeatureCollection.fromFeatures(emptyArray())
+                                    )
                                 )
+                            }
 
-                            map.style?.addLayer(layer)
+                            // Initialize Green Dot Layer
+                            if (style.getLayer("nearby-places-layer") == null) {
+                                val layer = CircleLayer("nearby-places-layer", "nearby-places-source")
+                                    .withProperties(
+                                        circleColor("#22C55E"),
+                                        circleRadius(7f),
+                                        circleStrokeColor("#FFFFFF"),
+                                        circleStrokeWidth(2f)
+                                    )
+                                style.addLayer(layer)
+                            }
+                            // -------------------------------------------------
+// ROUTE LINE SOURCE & LAYER
+// -------------------------------------------------
+                            if (style.getSource("route-source") == null) {
+                                style.addSource(
+                                    GeoJsonSource("route-source", FeatureCollection.fromFeatures(emptyArray()))
+                                )
+                            }
+
+                            if (style.getLayer("route-layer") == null) {
+                                val routeLayer = org.maplibre.android.style.layers.LineLayer("route-layer", "route-source").withProperties(
+                                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#00E5FF"), // Neon Cyan / Safe blue
+                                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(5f),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineJoin(org.maplibre.android.style.layers.Property.LINE_JOIN_ROUND)
+                                )
+                                style.addLayer(routeLayer)
+                            }
+
+                            isStyleLoaded = true
                         }
                     }
                 }
             }
         )
-        LaunchedEffect(nearbyPlaces, nearbyPlacesSource) {
-            val source = nearbyPlacesSource ?: return@LaunchedEffect
-
-            val features = nearbyPlaces.map { place ->
-                Feature.fromGeometry(
-                    Point.fromLngLat(
-                        place.longitude,
-                        place.latitude
-                    )
-                )
-            }.toTypedArray()
-
-            source.setGeoJson(
-                FeatureCollection.fromFeatures(features)
-            )
-        }
 
         // ---------------------------------------------------------
         // TOP CONTROLS

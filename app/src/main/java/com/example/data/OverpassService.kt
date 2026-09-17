@@ -19,7 +19,7 @@ object OverpassService {
     suspend fun getNearbyPlaces(
         latitude: Double,
         longitude: Double,
-        radius: Int = 5000
+        radius: Int = 1500
     ): List<NearbyPlace> = withContext(Dispatchers.IO) {
 
         try {
@@ -34,9 +34,8 @@ object OverpassService {
                 out center;
             """.trimIndent()
 
-            val url = URL(
-                "https://overpass.private.coffee/api/interpreter"
-            )
+            // Alternative reliable public mirror:
+            val url = URL("https://maps.mail.ru/osm/tools/overpass/api/interpreter")
 
             val connection = url.openConnection() as HttpURLConnection
 
@@ -78,6 +77,8 @@ object OverpassService {
 
             // Server error → don't crash the app
             if (responseCode !in 200..299) {
+                println("OVERPASS ERROR: HTTP $responseCode")
+                println("OVERPASS RESPONSE: $response")
                 return@withContext emptyList()
             }
 
@@ -142,7 +143,7 @@ object OverpassService {
             places
 
         } catch (e: Exception) {
-            // Network/API failure must never crash SATARK
+            println("OVERPASS EXCEPTION: ${e.message}")
             emptyList()
         }
     }
