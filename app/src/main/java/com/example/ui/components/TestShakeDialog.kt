@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.theme.LocalSatarkColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,9 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.ui.theme.SatarkPrimary
-import com.example.ui.theme.SatarkSafeGreen
-import com.example.ui.theme.SatarkSafetyTeal
-import com.example.ui.theme.SatarkWarningAmber
 
 @Composable
 fun TestShakeDialog(
@@ -81,13 +80,13 @@ fun TestShakeDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(SatarkSafetyTeal.copy(alpha = 0.15f)),
+                                .background(LocalSatarkColors.current.primary.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Vibration,
                                 contentDescription = null,
-                                tint = SatarkSafetyTeal,
+                                tint = LocalSatarkColors.current.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -123,7 +122,7 @@ fun TestShakeDialog(
                 // Meter Card
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isThresholdPassed) SatarkSafeGreen.copy(alpha = 0.12f)
+                        containerColor = if (isThresholdPassed) LocalSatarkColors.current.success.copy(alpha = 0.12f)
                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ),
                     shape = RoundedCornerShape(16.dp),
@@ -139,13 +138,13 @@ fun TestShakeDialog(
                             text = "$shakeCount / $requiredShakes",
                             fontSize = 38.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (isThresholdPassed) SatarkSafeGreen else SatarkPrimary
+                            color = if (isThresholdPassed) LocalSatarkColors.current.success else SatarkPrimary
                         )
                         Text(
                             text = if (isThresholdPassed) "TEST SUCCESSFUL • SHAKE DETECTED" else "SHAKES DETECTED",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isThresholdPassed) SatarkSafeGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isThresholdPassed) LocalSatarkColors.current.success else MaterialTheme.colorScheme.onSurfaceVariant,
                             letterSpacing = 1.sp
                         )
 
@@ -157,7 +156,7 @@ fun TestShakeDialog(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = if (isThresholdPassed) SatarkSafeGreen else SatarkSafetyTeal,
+                            color = if (isThresholdPassed) LocalSatarkColors.current.success else LocalSatarkColors.current.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
 
@@ -193,7 +192,7 @@ fun TestShakeDialog(
                             onClick = { onSensitivityChanged(sens) },
                             label = { Text(sens, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = SatarkSafetyTeal,
+                                selectedContainerColor = LocalSatarkColors.current.primary,
                                 selectedLabelColor = Color.White
                             )
                         )

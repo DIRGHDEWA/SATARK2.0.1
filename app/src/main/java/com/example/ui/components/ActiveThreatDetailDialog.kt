@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.theme.LocalSatarkColors
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,11 +54,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.ActiveThreatItem
 import com.example.data.model.ThreatDetails
-import com.example.ui.theme.SatarkEmergencyCrimson
 import com.example.ui.theme.SatarkPrimary
-import com.example.ui.theme.SatarkSafeGreen
-import com.example.ui.theme.SatarkSafetyTeal
-import com.example.ui.theme.SatarkWarningAmber
 
 @Composable
 fun ActiveThreatDetailDialog(
@@ -209,13 +207,13 @@ fun ActiveThreatDetailDialog(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(SatarkEmergencyCrimson.copy(alpha = 0.15f))
+                                                .background(LocalSatarkColors.current.danger.copy(alpha = 0.15f))
                                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = inc.severity,
                                                 fontSize = 11.sp,
-                                                color = SatarkEmergencyCrimson,
+                                                color = LocalSatarkColors.current.danger,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -227,7 +225,7 @@ fun ActiveThreatDetailDialog(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Card(
                                     colors = CardDefaults.cardColors(
-                                        containerColor = SatarkSafetyTeal.copy(alpha = 0.1f)
+                                        containerColor = LocalSatarkColors.current.primary.copy(alpha = 0.1f)
                                     ),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth()
@@ -237,7 +235,7 @@ fun ActiveThreatDetailDialog(
                                             text = "Active Patrol: ${details.patrolStatus}",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = SatarkSafetyTeal
+                                            color = LocalSatarkColors.current.primary
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
@@ -254,7 +252,7 @@ fun ActiveThreatDetailDialog(
                             item {
                                 Card(
                                     colors = CardDefaults.cardColors(
-                                        containerColor = SatarkWarningAmber.copy(alpha = 0.12f)
+                                        containerColor = LocalSatarkColors.current.warning.copy(alpha = 0.12f)
                                     ),
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.fillMaxWidth()
@@ -267,13 +265,13 @@ fun ActiveThreatDetailDialog(
                                             text = "${details.currentAqi}",
                                             fontSize = 44.sp,
                                             fontWeight = FontWeight.Black,
-                                            color = SatarkWarningAmber
+                                            color = LocalSatarkColors.current.warning
                                         )
                                         Text(
                                             text = details.rating,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = SatarkWarningAmber
+                                            color = LocalSatarkColors.current.warning
                                         )
                                         Spacer(modifier = Modifier.height(10.dp))
                                         Row(
@@ -346,20 +344,20 @@ fun ActiveThreatDetailDialog(
                                                 text = "${details.deviceSecurityScore} / 100",
                                                 fontSize = 26.sp,
                                                 fontWeight = FontWeight.Black,
-                                                color = SatarkSafetyTeal
+                                                color = LocalSatarkColors.current.primary
                                             )
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(
                                                 text = if (details.screenLockProtected) "✓ Screen Lock Active" else "⚠ No Lock",
                                                 fontSize = 11.sp,
-                                                color = SatarkSafeGreen,
+                                                color = LocalSatarkColors.current.success,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
                                                 text = if (details.unknownSourcesBlocked) "✓ Side-loading Blocked" else "⚠ Unknown Sources",
                                                 fontSize = 11.sp,
-                                                color = SatarkSafeGreen,
+                                                color = LocalSatarkColors.current.success,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -395,7 +393,7 @@ fun ActiveThreatDetailDialog(
                                     Text(
                                         text = "${perm.appsCount} apps (${perm.riskLevel})",
                                         fontSize = 11.sp,
-                                        color = if (perm.isCritical) SatarkWarningAmber else SatarkSafetyTeal,
+                                        color = if (perm.isCritical) LocalSatarkColors.current.warning else LocalSatarkColors.current.primary,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -406,7 +404,7 @@ fun ActiveThreatDetailDialog(
                             item {
                                 Card(
                                     colors = CardDefaults.cardColors(
-                                        containerColor = SatarkWarningAmber.copy(alpha = 0.15f)
+                                        containerColor = LocalSatarkColors.current.warning.copy(alpha = 0.15f)
                                     ),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxWidth()
@@ -459,7 +457,7 @@ fun ActiveThreatDetailDialog(
                                             text = "Emergency NDRF / Helpline: 1078",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
-                                            color = SatarkEmergencyCrimson
+                                            color = LocalSatarkColors.current.danger
                                         )
                                         Text(
                                             text = "Relief Shelter: ${details.emergencySheltersNearby.firstOrNull() ?: "Civil Hospital"}",

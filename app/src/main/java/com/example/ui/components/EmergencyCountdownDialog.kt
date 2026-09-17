@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.theme.LocalSatarkColors
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -44,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.ui.theme.SatarkEmergencyCrimson
 
 @Composable
 fun EmergencyCountdownDialog(
@@ -88,12 +89,12 @@ fun EmergencyCountdownDialog(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(30.dp))
-                        .background(SatarkEmergencyCrimson.copy(alpha = 0.15f))
+                        .background(LocalSatarkColors.current.danger.copy(alpha = 0.15f))
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = "EMERGENCY PROTOCOL TRIGGERED",
-                        color = SatarkEmergencyCrimson,
+                        color = LocalSatarkColors.current.danger,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
@@ -124,9 +125,9 @@ fun EmergencyCountdownDialog(
                     modifier = Modifier
                         .size(190.dp)
                         .scale(scale)
-                        .border(4.dp, SatarkEmergencyCrimson, CircleShape)
+                        .border(4.dp, LocalSatarkColors.current.danger, CircleShape)
                         .clip(CircleShape)
-                        .background(SatarkEmergencyCrimson.copy(alpha = 0.2f))
+                        .background(LocalSatarkColors.current.danger.copy(alpha = 0.2f))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -165,8 +166,8 @@ fun EmergencyCountdownDialog(
                 Button(
                     onClick = onCancel,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = SatarkEmergencyCrimson
+                        containerColor = LocalSatarkColors.current.surface,
+                        contentColor = LocalSatarkColors.current.danger
                     ),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -195,7 +196,7 @@ fun EmergencyCountdownDialog(
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = Color(0xFFF87171)
                     ),
-                    border = BorderStroke(1.dp, SatarkEmergencyCrimson.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.danger.copy(alpha = 0.6f)),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()

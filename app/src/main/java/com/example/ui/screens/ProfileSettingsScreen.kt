@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalSatarkColors
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -23,6 +25,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.SettingsBrightness
+import androidx.compose.material.icons.filled.Palette
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -35,24 +43,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.model.EmergencyContact
 import com.example.ui.SatarkViewModel
+import com.example.ui.components.SatarkCenteredHeader
 import com.example.ui.components.TestShakeDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 // Unified SATARK Light Theme Tokens matching DashboardScreen
-private val SatarkNavy = Color(0xFF0F172A)
-private val SatarkText = Color(0xFF1E293B)
-private val SatarkMuted = Color(0xFF64748B)
-private val SatarkCard = Color(0xFFFFFFFF)
-private val SatarkPage = Color(0xFFF8FAFC)
-private val SatarkBorder = Color(0xFFE2E8F0)
-private val SatarkLightBlue = Color(0xFFEFF6FF)
-private val SatarkBlue = Color(0xFF2563EB)
-private val SatarkSafeGreen = Color(0xFF10B981)
-private val SatarkWarningAmber = Color(0xFFF59E0B)
-private val SatarkEmergencyCrimson = Color(0xFFDC2626)
-private val SatarkSafetyTeal = Color(0xFF0EA5E9)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,49 +117,35 @@ fun ProfileSettingsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(SatarkPage)
+            .background(LocalSatarkColors.current.background)
             .testTag("profile_settings_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp)
     ) {
         // Top Header
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = SatarkCard,
-                    border = BorderStroke(1.dp, SatarkBorder),
-                    shadowElevation = 1.dp
-                ) {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("settings_back_button")
+            SatarkCenteredHeader(
+                leadingAction = {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = LocalSatarkColors.current.surface,
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.border),
+                        shadowElevation = 1.dp
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = SatarkNavy
-                        )
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testTag("settings_back_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = LocalSatarkColors.current.primaryText
+                            )
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Safety Protocols & Settings",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = SatarkNavy
-                    )
-                    Text(
-                        text = "Hardware triggers, automated emergency broadcast & contacts",
-                        fontSize = 12.sp,
-                        color = SatarkMuted
-                    )
-                }
-            }
+                },
+                subtitle = "SETTINGS & EMERGENCY PROTOCOLS"
+            )
         }
 
         // 1. Personal Emergency Details Card
@@ -171,7 +154,7 @@ fun ProfileSettingsScreen(
                 title = "Personal Emergency Details",
                 subtitle = "Transmitted with emergency alerts to first responders and guardians",
                 icon = Icons.Default.Badge,
-                iconTint = SatarkBlue,
+                iconTint = LocalSatarkColors.current.primary,
                 testTag = "personal_details_card"
             ) {
                 if (!isEditingProfile) {
@@ -187,13 +170,13 @@ fun ProfileSettingsScreen(
                                     modifier = Modifier
                                         .size(46.dp)
                                         .clip(CircleShape)
-                                        .background(SatarkLightBlue),
+                                        .background(LocalSatarkColors.current.primaryLight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = SatarkBlue,
+                                        tint = LocalSatarkColors.current.primary,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -203,12 +186,12 @@ fun ProfileSettingsScreen(
                                         text = userProfile.fullName.ifBlank { "Personal User" },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
-                                        color = SatarkNavy
+                                        color = LocalSatarkColors.current.primaryText
                                     )
                                     Text(
                                         text = userProfile.phoneNumber.ifBlank { "Phone not set" },
                                         fontSize = 12.sp,
-                                        color = SatarkMuted
+                                        color = LocalSatarkColors.current.tertiaryText
                                     )
                                 }
                             }
@@ -216,19 +199,19 @@ fun ProfileSettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(SatarkEmergencyCrimson.copy(alpha = 0.12f))
+                                    .background(LocalSatarkColors.current.danger.copy(alpha = 0.12f))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "Blood Group: ${userProfile.bloodGroup}",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
-                                    color = SatarkEmergencyCrimson
+                                    color = LocalSatarkColors.current.danger
                                 )
                             }
                         }
 
-                        HorizontalDivider(color = SatarkBorder)
+                        HorizontalDivider(color = LocalSatarkColors.current.border)
 
                         DetailRow(label = "Medical & Allergy Notes", value = userProfile.medicalNotes.ifBlank { "None recorded" })
                         DetailRow(label = "Home / Campus Address", value = userProfile.homeAddress.ifBlank { "Not set" })
@@ -238,7 +221,7 @@ fun ProfileSettingsScreen(
                             Text(
                                 text = "Emergency profile updated successfully.",
                                 fontSize = 11.sp,
-                                color = SatarkSafeGreen,
+                                color = LocalSatarkColors.current.success,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -256,14 +239,14 @@ fun ProfileSettingsScreen(
                                 profileSaveNotice = false
                             },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, SatarkBlue),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("edit_profile_button")
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = SatarkBlue)
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = LocalSatarkColors.current.primary)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Edit Emergency Profile", color = SatarkBlue, fontWeight = FontWeight.SemiBold)
+                            Text("Edit Emergency Profile", color = LocalSatarkColors.current.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 } else {
@@ -279,8 +262,8 @@ fun ProfileSettingsScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("profile_full_name_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SatarkBlue,
-                                focusedLabelColor = SatarkBlue
+                                focusedBorderColor = LocalSatarkColors.current.primary,
+                                focusedLabelColor = LocalSatarkColors.current.primary
                             )
                         )
 
@@ -294,12 +277,12 @@ fun ProfileSettingsScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("profile_phone_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SatarkBlue,
-                                focusedLabelColor = SatarkBlue
+                                focusedBorderColor = LocalSatarkColors.current.primary,
+                                focusedLabelColor = LocalSatarkColors.current.primary
                             )
                         )
 
-                        Text("Select Blood Group:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SatarkNavy)
+                        Text("Select Blood Group:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalSatarkColors.current.primaryText)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -312,8 +295,8 @@ fun ProfileSettingsScreen(
                                             onClick = { editBloodGroup = bg },
                                             label = { Text(bg, fontSize = 11.sp) },
                                             colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = SatarkEmergencyCrimson.copy(alpha = 0.15f),
-                                                selectedLabelColor = SatarkEmergencyCrimson
+                                                selectedContainerColor = LocalSatarkColors.current.danger.copy(alpha = 0.15f),
+                                                selectedLabelColor = LocalSatarkColors.current.danger
                                             ),
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -329,8 +312,8 @@ fun ProfileSettingsScreen(
                             placeholder = { Text("e.g. Asthmatic, Diabetic, Penicillin allergy") },
                             modifier = Modifier.fillMaxWidth().testTag("profile_medical_notes_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SatarkBlue,
-                                focusedLabelColor = SatarkBlue
+                                focusedBorderColor = LocalSatarkColors.current.primary,
+                                focusedLabelColor = LocalSatarkColors.current.primary
                             )
                         )
 
@@ -340,8 +323,8 @@ fun ProfileSettingsScreen(
                             label = { Text("Home / Campus Address (Optional)") },
                             modifier = Modifier.fillMaxWidth().testTag("profile_address_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SatarkBlue,
-                                focusedLabelColor = SatarkBlue
+                                focusedBorderColor = LocalSatarkColors.current.primary,
+                                focusedLabelColor = LocalSatarkColors.current.primary
                             )
                         )
 
@@ -352,13 +335,13 @@ fun ProfileSettingsScreen(
                             placeholder = { Text("e.g. Please notify parents and hostel warden immediately") },
                             modifier = Modifier.fillMaxWidth().testTag("profile_dispatch_note_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SatarkBlue,
-                                focusedLabelColor = SatarkBlue
+                                focusedBorderColor = LocalSatarkColors.current.primary,
+                                focusedLabelColor = LocalSatarkColors.current.primary
                             )
                         )
 
                         profileErrorNotice?.let { err ->
-                            Text(text = err, color = SatarkEmergencyCrimson, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(text = err, color = LocalSatarkColors.current.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Row(
@@ -389,7 +372,7 @@ fun ProfileSettingsScreen(
                                     profileSaveNotice = true
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                                colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary),
                                 modifier = Modifier.weight(1f).testTag("save_profile_button")
                             ) {
                                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -416,15 +399,15 @@ fun ProfileSettingsScreen(
                 title = "SOS Hardware & Gesture Configuration",
                 subtitle = "Calibrated emergency triggers with duplicate activation debounce lock",
                 icon = Icons.Default.Emergency,
-                iconTint = SatarkEmergencyCrimson,
+                iconTint = LocalSatarkColors.current.danger,
                 testTag = "sos_settings_card"
             ) {
                 // Trigger Mechanism Selector
-                Text("Activation Mode", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                Text("Activation Mode", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                 Text(
                     text = "Configure which physical actions activate the automated emergency broadcast",
                     fontSize = 11.sp,
-                    color = SatarkMuted
+                    color = LocalSatarkColors.current.tertiaryText
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -439,10 +422,10 @@ fun ProfileSettingsScreen(
                         val isSelected = sosSettings.activationMode == modeKey
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) SatarkEmergencyCrimson.copy(alpha = 0.06f) else SatarkPage,
+                            color = if (isSelected) LocalSatarkColors.current.danger.copy(alpha = 0.06f) else LocalSatarkColors.current.background,
                             border = BorderStroke(
                                 if (isSelected) 1.5.dp else 1.dp,
-                                if (isSelected) SatarkEmergencyCrimson else SatarkBorder
+                                if (isSelected) LocalSatarkColors.current.danger else LocalSatarkColors.current.border
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -458,12 +441,12 @@ fun ProfileSettingsScreen(
                                 RadioButton(
                                     selected = isSelected,
                                     onClick = { viewModel.updateSosSettings { it.copy(activationMode = modeKey) } },
-                                    colors = RadioButtonDefaults.colors(selectedColor = SatarkEmergencyCrimson)
+                                    colors = RadioButtonDefaults.colors(selectedColor = LocalSatarkColors.current.danger)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
-                                    Text(text = title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
-                                    Text(text = desc, fontSize = 11.sp, color = SatarkMuted)
+                                    Text(text = title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
+                                    Text(text = desc, fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
                                 }
                             }
                         }
@@ -472,14 +455,14 @@ fun ProfileSettingsScreen(
 
                 if (sosSettings.activationMode == "SHAKE_AND_BUTTON") {
                     Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = SatarkBorder)
+                    HorizontalDivider(color = LocalSatarkColors.current.border)
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Text("Select Hardware Trigger Button", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                    Text("Select Hardware Trigger Button", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                     Text(
                         text = "Physical button used in tandem with phone shake:",
                         fontSize = 11.sp,
-                        color = SatarkMuted
+                        color = LocalSatarkColors.current.tertiaryText
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -489,8 +472,8 @@ fun ProfileSettingsScreen(
                             onClick = { viewModel.updateSosSettings { it.copy(hardwareSosButton = "VOLUME_UP") } },
                             label = { Text("Volume Up (Active)", fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = SatarkBlue.copy(alpha = 0.12f),
-                                selectedLabelColor = SatarkBlue
+                                selectedContainerColor = LocalSatarkColors.current.primary.copy(alpha = 0.12f),
+                                selectedLabelColor = LocalSatarkColors.current.primary
                             ),
                             modifier = Modifier.weight(1f).testTag("button_volume_up")
                         )
@@ -506,17 +489,17 @@ fun ProfileSettingsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = SatarkWarningAmber.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, SatarkWarningAmber.copy(alpha = 0.3f)),
+                            color = LocalSatarkColors.current.warning.copy(alpha = 0.1f),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.warning.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = SatarkWarningAmber, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = LocalSatarkColors.current.warning, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Android OS Security Notice: Non-system apps are prohibited from intercepting the physical power button without system-level privileges. 'Volume Up' is the active, fully supported hardware trigger.",
                                     fontSize = 11.sp,
-                                    color = SatarkNavy
+                                    color = LocalSatarkColors.current.primaryText
                                 )
                             }
                         }
@@ -524,7 +507,7 @@ fun ProfileSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = SatarkBorder)
+                HorizontalDivider(color = LocalSatarkColors.current.border)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Shake Detection Enabled Switch
@@ -534,11 +517,11 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Shake Detection Enabled", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Shake Detection Enabled", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = "Detect accelerometer shake (${sosSettings.requiredShakes}x at ${sosSettings.shakeSensitivity} sensitivity)",
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -548,7 +531,7 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkEmergencyCrimson
+                            checkedTrackColor = LocalSatarkColors.current.danger
                         ),
                         modifier = Modifier.testTag("switch_shake_sos")
                     )
@@ -561,7 +544,7 @@ fun ProfileSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Sensitivity:", fontSize = 12.sp, color = SatarkMuted)
+                        Text("Sensitivity:", fontSize = 12.sp, color = LocalSatarkColors.current.tertiaryText)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("Low", "Medium", "High").forEach { sens ->
                                 FilterChip(
@@ -569,8 +552,8 @@ fun ProfileSettingsScreen(
                                     onClick = { viewModel.updateSosSettings { it.copy(shakeSensitivity = sens) } },
                                     label = { Text(sens, fontSize = 10.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = SatarkBlue.copy(alpha = 0.12f),
-                                        selectedLabelColor = SatarkBlue
+                                        selectedContainerColor = LocalSatarkColors.current.primary.copy(alpha = 0.12f),
+                                        selectedLabelColor = LocalSatarkColors.current.primary
                                     )
                                 )
                             }
@@ -582,17 +565,17 @@ fun ProfileSettingsScreen(
                     OutlinedButton(
                         onClick = { viewModel.startTestShakeMode() },
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, SatarkBlue),
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.primary),
                         modifier = Modifier.fillMaxWidth().testTag("test_shake_button")
                     ) {
-                        Icon(Icons.Default.Sensors, contentDescription = null, modifier = Modifier.size(16.dp), tint = SatarkBlue)
+                        Icon(Icons.Default.Sensors, contentDescription = null, modifier = Modifier.size(16.dp), tint = LocalSatarkColors.current.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Test Shake Detection (Safe Simulation)", fontSize = 12.sp, color = SatarkBlue, fontWeight = FontWeight.SemiBold)
+                        Text("Test Shake Detection (Safe Simulation)", fontSize = 12.sp, color = LocalSatarkColors.current.primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = SatarkBorder)
+                HorizontalDivider(color = LocalSatarkColors.current.border)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Hardware Button Enabled Switch
@@ -602,11 +585,11 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Hardware Volume Trigger", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Hardware Volume Trigger", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = "Listen to rapid Volume Up keypress events",
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -616,14 +599,14 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkBlue
+                            checkedTrackColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.testTag("switch_volume_sos")
                     )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = SatarkBorder)
+                HorizontalDivider(color = LocalSatarkColors.current.border)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Safety Countdown Grace Period
@@ -633,7 +616,7 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Safety Countdown Grace Period", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Safety Countdown Grace Period", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = if (sosSettings.countdownEnabled) {
                                 "Provides a ${sosSettings.countdownDurationSeconds}s grace window to cancel accidental triggers"
@@ -641,7 +624,7 @@ fun ProfileSettingsScreen(
                                 "Instant Dispatch: Emergency broadcast fires immediately with 0 delay"
                             },
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -651,7 +634,7 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkBlue
+                            checkedTrackColor = LocalSatarkColors.current.primary
                         )
                     )
                 }
@@ -663,7 +646,7 @@ fun ProfileSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Grace Duration:", fontSize = 12.sp, color = SatarkMuted)
+                        Text("Grace Duration:", fontSize = 12.sp, color = LocalSatarkColors.current.tertiaryText)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(3, 5, 10).forEach { sec ->
                                 FilterChip(
@@ -671,8 +654,8 @@ fun ProfileSettingsScreen(
                                     onClick = { viewModel.updateSosSettings { it.copy(countdownDurationSeconds = sec) } },
                                     label = { Text("${sec}s", fontSize = 11.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = SatarkBlue.copy(alpha = 0.12f),
-                                        selectedLabelColor = SatarkBlue
+                                        selectedContainerColor = LocalSatarkColors.current.primary.copy(alpha = 0.12f),
+                                        selectedLabelColor = LocalSatarkColors.current.primary
                                     )
                                 )
                             }
@@ -685,17 +668,17 @@ fun ProfileSettingsScreen(
                 // Debounce Notice
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = SatarkPage,
-                    border = BorderStroke(1.dp, SatarkBorder),
+                    color = LocalSatarkColors.current.background,
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LockClock, contentDescription = null, tint = SatarkSafeGreen, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.LockClock, contentDescription = null, tint = LocalSatarkColors.current.success, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "15-Second Duplicate Protection: Rapid shaking or multiple button taps are debounced automatically to guarantee exactly one emergency broadcast is executed.",
                             fontSize = 11.sp,
-                            color = SatarkText
+                            color = LocalSatarkColors.current.primaryText
                         )
                     }
                 }
@@ -708,7 +691,7 @@ fun ProfileSettingsScreen(
                 title = "Emergency SMS Broadcast",
                 subtitle = "Automated high-priority alerts dispatched directly to guardians",
                 icon = Icons.AutoMirrored.Filled.Message,
-                iconTint = SatarkBlue,
+                iconTint = LocalSatarkColors.current.primary,
                 testTag = "emergency_sms_broadcast_card"
             ) {
                 // Auto SMS Broadcast switch
@@ -718,11 +701,11 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Automated SMS Broadcast on SOS", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Automated SMS Broadcast on SOS", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = "Immediately sends alert SMS to registered guardians with 0 additional taps",
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -732,13 +715,13 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkBlue
+                            checkedTrackColor = LocalSatarkColors.current.primary
                         )
                     )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = SatarkBorder)
+                HorizontalDivider(color = LocalSatarkColors.current.border)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // GPS Location Attachment switch
@@ -748,11 +731,11 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Embed Live GPS Navigation Link", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Embed Live GPS Navigation Link", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = "Includes high-precision Google Maps URL in emergency SMS",
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -762,13 +745,13 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkSafeGreen
+                            checkedTrackColor = LocalSatarkColors.current.success
                         )
                     )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = SatarkBorder)
+                HorizontalDivider(color = LocalSatarkColors.current.border)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Medical Info Attachment switch
@@ -778,11 +761,11 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Include Medical Info & Blood Group", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
+                        Text("Include Medical Info & Blood Group", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
                         Text(
                             text = "Appends blood group (${userProfile.bloodGroup}) and medical notes to SMS",
                             fontSize = 11.sp,
-                            color = SatarkMuted
+                            color = LocalSatarkColors.current.tertiaryText
                         )
                     }
                     Switch(
@@ -792,7 +775,7 @@ fun ProfileSettingsScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = SatarkBlue
+                            checkedTrackColor = LocalSatarkColors.current.primary
                         )
                     )
                 }
@@ -802,15 +785,15 @@ fun ProfileSettingsScreen(
                 // SMS Template Live Preview
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = SatarkPage,
-                    border = BorderStroke(1.dp, SatarkBorder),
+                    color = LocalSatarkColors.current.background,
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = SatarkBlue, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Info, contentDescription = null, tint = LocalSatarkColors.current.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Live SMS Payload Preview", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = SatarkNavy)
+                            Text("Live SMS Payload Preview", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = LocalSatarkColors.current.primaryText)
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -819,7 +802,7 @@ fun ProfileSettingsScreen(
                                     (if (sosSettings.includeMedicalInfo) "Blood Group: ${userProfile.bloodGroup}. Medical: ${userProfile.medicalNotes.ifBlank { "None" }}\n" else "") +
                                     "Sent via SATARK Safety System",
                             fontSize = 11.sp,
-                            color = SatarkText,
+                            color = LocalSatarkColors.current.primaryText,
                             lineHeight = 16.sp
                         )
                     }
@@ -830,15 +813,15 @@ fun ProfileSettingsScreen(
                 // Telephony Architecture Explanation
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (hasSmsPermission) SatarkSafeGreen.copy(alpha = 0.08f) else SatarkWarningAmber.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, if (hasSmsPermission) SatarkSafeGreen.copy(alpha = 0.3f) else SatarkWarningAmber.copy(alpha = 0.3f)),
+                    color = if (hasSmsPermission) LocalSatarkColors.current.success.copy(alpha = 0.08f) else LocalSatarkColors.current.warning.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, if (hasSmsPermission) LocalSatarkColors.current.success.copy(alpha = 0.3f) else LocalSatarkColors.current.warning.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             if (hasSmsPermission) Icons.Default.CheckCircle else Icons.Default.Info,
                             contentDescription = null,
-                            tint = if (hasSmsPermission) SatarkSafeGreen else SatarkWarningAmber,
+                            tint = if (hasSmsPermission) LocalSatarkColors.current.success else LocalSatarkColors.current.warning,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -849,7 +832,7 @@ fun ProfileSettingsScreen(
                                 "SEND_SMS Permission Required for Background Dispatch: If not granted, SATARK automatically opens the native system SMS composer pre-filled with all recipients and coordinates for 1-tap transmission."
                             },
                             fontSize = 11.sp,
-                            color = SatarkNavy
+                            color = LocalSatarkColors.current.primaryText
                         )
                     }
                 }
@@ -862,7 +845,7 @@ fun ProfileSettingsScreen(
                 title = "Emergency Contacts (${contacts.size})",
                 subtitle = "Dispatched automatically via SMS and directly dialable during distress",
                 icon = Icons.Default.Phone,
-                iconTint = SatarkSafeGreen,
+                iconTint = LocalSatarkColors.current.success,
                 testTag = "emergency_contacts_section_card"
             ) {
                 Row(
@@ -874,7 +857,7 @@ fun ProfileSettingsScreen(
                         text = "Registered Guardians",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = SatarkNavy
+                        color = LocalSatarkColors.current.primaryText
                     )
                     Button(
                         onClick = {
@@ -886,7 +869,7 @@ fun ProfileSettingsScreen(
                             showAddContactDialog = true
                         },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("add_guardian_button")
                     ) {
@@ -901,17 +884,17 @@ fun ProfileSettingsScreen(
                 if (contacts.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = SatarkWarningAmber.copy(alpha = 0.08f),
-                        border = BorderStroke(1.dp, SatarkWarningAmber.copy(alpha = 0.3f)),
+                        color = LocalSatarkColors.current.warning.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.warning.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = SatarkWarningAmber, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = LocalSatarkColors.current.warning, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "No trusted contacts configured. Add at least 1 contact to receive automated emergency SMS.",
                                 fontSize = 11.sp,
-                                color = SatarkNavy
+                                color = LocalSatarkColors.current.primaryText
                             )
                         }
                     }
@@ -920,10 +903,10 @@ fun ProfileSettingsScreen(
                         contacts.forEach { contact ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = SatarkPage,
+                                color = LocalSatarkColors.current.background,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (contact.isPrimary) SatarkSafeGreen else SatarkBorder
+                                    if (contact.isPrimary) LocalSatarkColors.current.success else LocalSatarkColors.current.border
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -942,15 +925,15 @@ fun ProfileSettingsScreen(
                                                 .size(38.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (contact.isPrimary) SatarkSafeGreen.copy(alpha = 0.15f)
-                                                    else SatarkLightBlue
+                                                    if (contact.isPrimary) LocalSatarkColors.current.success.copy(alpha = 0.15f)
+                                                    else LocalSatarkColors.current.primaryLight
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 Icons.Default.Person,
                                                 contentDescription = null,
-                                                tint = if (contact.isPrimary) SatarkSafeGreen else SatarkBlue,
+                                                tint = if (contact.isPrimary) LocalSatarkColors.current.success else LocalSatarkColors.current.primary,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -961,21 +944,21 @@ fun ProfileSettingsScreen(
                                                     text = contact.name,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.sp,
-                                                    color = SatarkNavy
+                                                    color = LocalSatarkColors.current.primaryText
                                                 )
                                                 if (contact.isPrimary) {
                                                     Spacer(modifier = Modifier.width(6.dp))
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(6.dp))
-                                                            .background(SatarkSafeGreen.copy(alpha = 0.12f))
+                                                            .background(LocalSatarkColors.current.success.copy(alpha = 0.12f))
                                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                                     ) {
                                                         Text(
                                                             text = "PRIMARY",
                                                             fontSize = 9.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = SatarkSafeGreen
+                                                            color = LocalSatarkColors.current.success
                                                         )
                                                     }
                                                 }
@@ -983,7 +966,7 @@ fun ProfileSettingsScreen(
                                             Text(
                                                 text = "${contact.relationship} • ${contact.phone}",
                                                 fontSize = 11.sp,
-                                                color = SatarkMuted
+                                                color = LocalSatarkColors.current.tertiaryText
                                             )
                                         }
                                     }
@@ -1006,7 +989,7 @@ fun ProfileSettingsScreen(
                                             Icon(
                                                 Icons.Default.Edit,
                                                 contentDescription = "Edit Contact",
-                                                tint = SatarkBlue,
+                                                tint = LocalSatarkColors.current.primary,
                                                 modifier = Modifier.size(17.dp)
                                             )
                                         }
@@ -1020,7 +1003,7 @@ fun ProfileSettingsScreen(
                                                 Icon(
                                                     Icons.Default.Star,
                                                     contentDescription = "Set Primary",
-                                                    tint = SatarkMuted,
+                                                    tint = LocalSatarkColors.current.tertiaryText,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -1036,7 +1019,7 @@ fun ProfileSettingsScreen(
                                             Icon(
                                                 Icons.Default.Call,
                                                 contentDescription = "Call",
-                                                tint = SatarkSafeGreen,
+                                                tint = LocalSatarkColors.current.success,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -1051,7 +1034,7 @@ fun ProfileSettingsScreen(
                                             Icon(
                                                 Icons.Default.Delete,
                                                 contentDescription = "Delete",
-                                                tint = SatarkEmergencyCrimson,
+                                                tint = LocalSatarkColors.current.danger,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -1070,7 +1053,7 @@ fun ProfileSettingsScreen(
                 title = "System Readiness & Hardware Status",
                 subtitle = "Verifies real Android OS capabilities and active sensors",
                 icon = Icons.Default.Shield,
-                iconTint = SatarkSafeGreen,
+                iconTint = LocalSatarkColors.current.success,
                 testTag = "permissions_status_card"
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1129,10 +1112,10 @@ fun ProfileSettingsScreen(
                 title = "Bluff Call Disengage System",
                 subtitle = "Simulated incoming call to gracefully excuse yourself from an uncomfortable situation",
                 icon = Icons.Default.RingVolume,
-                iconTint = SatarkSafetyTeal,
+                iconTint = LocalSatarkColors.current.primary,
                 testTag = "bluff_call_settings_card"
             ) {
-                Text("Launch Simulated Incoming Call:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Launch Simulated Incoming Call:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
@@ -1143,7 +1126,7 @@ fun ProfileSettingsScreen(
                         onClick = { viewModel.bluffCallManager.triggerIncomingCall() },
                         modifier = Modifier.weight(1f).height(40.dp).testTag("bluff_call_now"),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SatarkSafetyTeal)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary)
                     ) {
                         Text("Trigger Now", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -1152,18 +1135,18 @@ fun ProfileSettingsScreen(
                         onClick = { viewModel.bluffCallManager.scheduleCall(10) },
                         modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, SatarkSafetyTeal)
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.primary)
                     ) {
-                        Text("In 10 Sec", fontSize = 12.sp, color = SatarkSafetyTeal)
+                        Text("In 10 Sec", fontSize = 12.sp, color = LocalSatarkColors.current.primary)
                     }
 
                     OutlinedButton(
                         onClick = { viewModel.bluffCallManager.scheduleCall(30) },
                         modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, SatarkSafetyTeal)
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.primary)
                     ) {
-                        Text("In 30 Sec", fontSize = 12.sp, color = SatarkSafetyTeal)
+                        Text("In 30 Sec", fontSize = 12.sp, color = LocalSatarkColors.current.primary)
                     }
                 }
 
@@ -1171,7 +1154,7 @@ fun ProfileSettingsScreen(
 
                 val bcm = viewModel.bluffCallManager
                 val activeScript by bcm.activeScript.collectAsState()
-                Text("Caller Persona Scenario:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Caller Persona Scenario:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1179,10 +1162,10 @@ fun ProfileSettingsScreen(
                         val isSelected = activeScript.profileName == script.profileName
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) SatarkSafetyTeal.copy(alpha = 0.08f) else SatarkPage,
+                            color = if (isSelected) LocalSatarkColors.current.primary.copy(alpha = 0.08f) else LocalSatarkColors.current.background,
                             border = BorderStroke(
                                 1.dp,
-                                if (isSelected) SatarkSafetyTeal else SatarkBorder
+                                if (isSelected) LocalSatarkColors.current.primary else LocalSatarkColors.current.border
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1195,12 +1178,12 @@ fun ProfileSettingsScreen(
                                 RadioButton(
                                     selected = isSelected,
                                     onClick = { bcm.selectScript(script) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = SatarkSafetyTeal)
+                                    colors = RadioButtonDefaults.colors(selectedColor = LocalSatarkColors.current.primary)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Column {
-                                    Text(text = script.profileName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SatarkNavy)
-                                    Text(text = script.phoneFormatted, fontSize = 11.sp, color = SatarkMuted)
+                                    Text(text = script.profileName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
+                                    Text(text = script.phoneFormatted, fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
                                 }
                             }
                         }
@@ -1215,7 +1198,7 @@ fun ProfileSettingsScreen(
                 title = "Emergency Event Audit Log",
                 subtitle = "Cryptographically verifiable ledger of emergency dispatches",
                 icon = Icons.Default.History,
-                iconTint = SatarkNavy,
+                iconTint = LocalSatarkColors.current.primaryText,
                 testTag = "sos_history_card"
             ) {
                 Row(
@@ -1227,14 +1210,14 @@ fun ProfileSettingsScreen(
                         text = "Event Log Entries (${sosEvents.size})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = SatarkNavy
+                        color = LocalSatarkColors.current.primaryText
                     )
                     if (sosEvents.isNotEmpty()) {
                         TextButton(
                             onClick = { showClearHistoryDialog = true },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            Text("Clear History", fontSize = 11.sp, color = SatarkEmergencyCrimson)
+                            Text("Clear History", fontSize = 11.sp, color = LocalSatarkColors.current.danger)
                         }
                     }
                 }
@@ -1244,14 +1227,14 @@ fun ProfileSettingsScreen(
                 if (sosEvents.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = SatarkPage,
-                        border = BorderStroke(1.dp, SatarkBorder),
+                        color = LocalSatarkColors.current.background,
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "No emergency activations on record. Your safety ledger is clear.",
                             fontSize = 12.sp,
-                            color = SatarkMuted,
+                            color = LocalSatarkColors.current.tertiaryText,
                             modifier = Modifier.padding(14.dp)
                         )
                     }
@@ -1261,8 +1244,8 @@ fun ProfileSettingsScreen(
                             val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.timestamp))
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = SatarkPage,
-                                border = BorderStroke(1.dp, SatarkBorder),
+                                color = LocalSatarkColors.current.background,
+                                border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
@@ -1275,14 +1258,14 @@ fun ProfileSettingsScreen(
                                             text = event.activationMethod,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
-                                            color = SatarkNavy
+                                            color = LocalSatarkColors.current.primaryText
                                         )
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(
-                                                    if (event.wasCancelled) SatarkWarningAmber.copy(alpha = 0.15f)
-                                                    else SatarkEmergencyCrimson.copy(alpha = 0.15f)
+                                                    if (event.wasCancelled) LocalSatarkColors.current.warning.copy(alpha = 0.15f)
+                                                    else LocalSatarkColors.current.danger.copy(alpha = 0.15f)
                                                 )
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
@@ -1290,7 +1273,7 @@ fun ProfileSettingsScreen(
                                                 text = if (event.wasCancelled) "CANCELLED" else "DISPATCHED",
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (event.wasCancelled) SatarkWarningAmber else SatarkEmergencyCrimson
+                                                color = if (event.wasCancelled) LocalSatarkColors.current.warning else LocalSatarkColors.current.danger
                                             )
                                         }
                                     }
@@ -1298,7 +1281,7 @@ fun ProfileSettingsScreen(
                                     Text(
                                         text = "$dateStr • Lat: ${event.latitude}, Lng: ${event.longitude}",
                                         fontSize = 10.sp,
-                                        color = SatarkMuted
+                                        color = LocalSatarkColors.current.tertiaryText
                                     )
                                 }
                             }
@@ -1314,7 +1297,7 @@ fun ProfileSettingsScreen(
                 title = "National Emergency Helplines (1-Tap Dial)",
                 subtitle = "Direct access to emergency response networks in India",
                 icon = Icons.Default.Call,
-                iconTint = SatarkEmergencyCrimson,
+                iconTint = LocalSatarkColors.current.danger,
                 testTag = "helplines_directory_card"
             ) {
                 val helplines = listOf(
@@ -1329,8 +1312,8 @@ fun ProfileSettingsScreen(
                     helplines.forEach { (num, desc, label) ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = SatarkPage,
-                            border = BorderStroke(1.dp, SatarkBorder),
+                            color = LocalSatarkColors.current.background,
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1341,15 +1324,15 @@ fun ProfileSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "$num — $label", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkNavy)
-                                    Text(text = desc, fontSize = 11.sp, color = SatarkMuted)
+                                    Text(text = "$num — $label", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalSatarkColors.current.primaryText)
+                                    Text(text = desc, fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
                                 }
                                 FilledTonalButton(
                                     onClick = { viewModel.triggerDialer(context, num) },
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = SatarkBlue.copy(alpha = 0.12f),
-                                        contentColor = SatarkBlue
+                                        containerColor = LocalSatarkColors.current.primary.copy(alpha = 0.12f),
+                                        contentColor = LocalSatarkColors.current.primary
                                     ),
                                     modifier = Modifier.testTag("helpline_dial_$num")
                                 ) {
@@ -1364,26 +1347,69 @@ fun ProfileSettingsScreen(
             }
         }
 
+
+        // 8.5 Theme / Appearance Section
+        item {
+            SettingsSectionCard(
+                title = "Appearance",
+                subtitle = "Customize the visual theme of the application",
+                icon = Icons.Default.Palette,
+                iconTint = LocalSatarkColors.current.primary,
+                testTag = "appearance_settings_card"
+            ) {
+                val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemeOptionCard(
+                        title = "Light",
+                        icon = Icons.Default.LightMode,
+                        isSelected = currentThemeMode == com.example.data.repository.ThemeMode.LIGHT,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.themeRepo.setThemeMode(com.example.data.repository.ThemeMode.LIGHT) }
+                    )
+                    ThemeOptionCard(
+                        title = "Dark",
+                        icon = Icons.Default.DarkMode,
+                        isSelected = currentThemeMode == com.example.data.repository.ThemeMode.DARK,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.themeRepo.setThemeMode(com.example.data.repository.ThemeMode.DARK) }
+                    )
+                    ThemeOptionCard(
+                        title = "System",
+                        icon = Icons.Default.SettingsBrightness,
+                        isSelected = currentThemeMode == com.example.data.repository.ThemeMode.SYSTEM_DEFAULT,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.themeRepo.setThemeMode(com.example.data.repository.ThemeMode.SYSTEM_DEFAULT) }
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
         // 9. About SATARK & Privacy Guarantee Card
         item {
             SettingsSectionCard(
                 title = "About SATARK & Privacy Guarantee",
                 subtitle = "Built on zero-trust and 100% on-device deterministic processing",
                 icon = Icons.Default.VerifiedUser,
-                iconTint = SatarkSafeGreen,
+                iconTint = LocalSatarkColors.current.success,
                 testTag = "about_satark_card"
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = SatarkLightBlue,
+                        color = LocalSatarkColors.current.primaryLight,
                         modifier = Modifier.padding(end = 10.dp)
                     ) {
                         Text(
                             text = "v9.0.0 Production",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SatarkBlue,
+                            color = LocalSatarkColors.current.primary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -1391,7 +1417,7 @@ fun ProfileSettingsScreen(
                         text = "Citizen Safety & Distress Broadcast Network",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = SatarkNavy
+                        color = LocalSatarkColors.current.primaryText
                     )
                 }
 
@@ -1401,21 +1427,21 @@ fun ProfileSettingsScreen(
                     text = "• 100% On-Device Sensor Evaluation: Accelerometer, motion recognition, and shake evaluation run strictly in local device memory without sending telemetric data to third-party servers.",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
-                    color = SatarkText
+                    color = LocalSatarkColors.current.primaryText
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "• Deterministic Hardware SOS: Emergency dispatch uses native Android Telephony and SMS intents, guaranteeing reliable delivery even when mobile cellular data is unavailable.",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
-                    color = SatarkText
+                    color = LocalSatarkColors.current.primaryText
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "• Privacy by Design: Secure local Room database holds your medical profiles and guardian contacts. Zero commercial tracking, ads, or secondary monetization.",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
-                    color = SatarkText
+                    color = LocalSatarkColors.current.primaryText
                 )
             }
         }
@@ -1439,9 +1465,9 @@ fun ProfileSettingsScreen(
     if (showAddContactDialog) {
         AlertDialog(
             onDismissRequest = { showAddContactDialog = false },
-            containerColor = SatarkCard,
+            containerColor = LocalSatarkColors.current.surface,
             title = {
-                Text("Add Guardian Contact", fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Add Guardian Contact", fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1454,8 +1480,8 @@ fun ProfileSettingsScreen(
                         label = { Text("Contact Name *") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("new_guardian_name")
                     )
@@ -1469,8 +1495,8 @@ fun ProfileSettingsScreen(
                         placeholder = { Text("+91 98765 43210") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("new_guardian_phone")
                     )
@@ -1481,8 +1507,8 @@ fun ProfileSettingsScreen(
                         placeholder = { Text("Family, Friend, Campus Guard") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("new_guardian_relation")
                     )
@@ -1494,14 +1520,14 @@ fun ProfileSettingsScreen(
                         Checkbox(
                             checked = newIsPrimary,
                             onCheckedChange = { newIsPrimary = it },
-                            colors = CheckboxDefaults.colors(checkedColor = SatarkSafeGreen)
+                            colors = CheckboxDefaults.colors(checkedColor = LocalSatarkColors.current.success)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Set as Primary SOS Recipient", fontSize = 12.sp, color = SatarkNavy)
+                        Text("Set as Primary SOS Recipient", fontSize = 12.sp, color = LocalSatarkColors.current.primaryText)
                     }
 
                     addContactError?.let { err ->
-                        Text(text = err, color = SatarkEmergencyCrimson, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = err, color = LocalSatarkColors.current.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -1524,7 +1550,7 @@ fun ProfileSettingsScreen(
                         newPhone = ""
                         showAddContactDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary),
                     modifier = Modifier.testTag("save_guardian_button")
                 ) {
                     Text("Save Guardian")
@@ -1532,7 +1558,7 @@ fun ProfileSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddContactDialog = false }) {
-                    Text("Cancel", color = SatarkMuted)
+                    Text("Cancel", color = LocalSatarkColors.current.tertiaryText)
                 }
             }
         )
@@ -1542,9 +1568,9 @@ fun ProfileSettingsScreen(
     contactToEdit?.let { contact ->
         AlertDialog(
             onDismissRequest = { contactToEdit = null },
-            containerColor = SatarkCard,
+            containerColor = LocalSatarkColors.current.surface,
             title = {
-                Text("Edit Guardian Contact", fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Edit Guardian Contact", fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1557,8 +1583,8 @@ fun ProfileSettingsScreen(
                         label = { Text("Contact Name *") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("edit_guardian_name")
                     )
@@ -1571,8 +1597,8 @@ fun ProfileSettingsScreen(
                         label = { Text("Phone Number *") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("edit_guardian_phone")
                     )
@@ -1582,8 +1608,8 @@ fun ProfileSettingsScreen(
                         label = { Text("Relationship") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SatarkBlue,
-                            focusedLabelColor = SatarkBlue
+                            focusedBorderColor = LocalSatarkColors.current.primary,
+                            focusedLabelColor = LocalSatarkColors.current.primary
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("edit_guardian_relation")
                     )
@@ -1595,14 +1621,14 @@ fun ProfileSettingsScreen(
                         Checkbox(
                             checked = editContactIsPrimary,
                             onCheckedChange = { editContactIsPrimary = it },
-                            colors = CheckboxDefaults.colors(checkedColor = SatarkSafeGreen)
+                            colors = CheckboxDefaults.colors(checkedColor = LocalSatarkColors.current.success)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Set as Primary SOS Recipient", fontSize = 12.sp, color = SatarkNavy)
+                        Text("Set as Primary SOS Recipient", fontSize = 12.sp, color = LocalSatarkColors.current.primaryText)
                     }
 
                     editContactError?.let { err ->
-                        Text(text = err, color = SatarkEmergencyCrimson, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = err, color = LocalSatarkColors.current.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -1632,7 +1658,7 @@ fun ProfileSettingsScreen(
                         }
                         contactToEdit = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary),
                     modifier = Modifier.testTag("update_guardian_button")
                 ) {
                     Text("Update Contact")
@@ -1640,7 +1666,7 @@ fun ProfileSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { contactToEdit = null }) {
-                    Text("Cancel", color = SatarkMuted)
+                    Text("Cancel", color = LocalSatarkColors.current.tertiaryText)
                 }
             }
         )
@@ -1650,15 +1676,15 @@ fun ProfileSettingsScreen(
     contactToDelete?.let { contact ->
         AlertDialog(
             onDismissRequest = { contactToDelete = null },
-            containerColor = SatarkCard,
+            containerColor = LocalSatarkColors.current.surface,
             title = {
-                Text("Remove Emergency Contact?", fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Remove Emergency Contact?", fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
             },
             text = {
                 Text(
                     text = "Are you sure you want to remove ${contact.name} (${contact.phone}) from your emergency guardians list? They will no longer receive automated emergency SMS broadcasts.",
                     fontSize = 13.sp,
-                    color = SatarkText
+                    color = LocalSatarkColors.current.primaryText
                 )
             },
             confirmButton = {
@@ -1667,14 +1693,14 @@ fun ProfileSettingsScreen(
                         viewModel.deleteContact(contact)
                         contactToDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkEmergencyCrimson)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.danger)
                 ) {
                     Text("Remove Guardian")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { contactToDelete = null }) {
-                    Text("Cancel", color = SatarkMuted)
+                    Text("Cancel", color = LocalSatarkColors.current.tertiaryText)
                 }
             }
         )
@@ -1684,15 +1710,15 @@ fun ProfileSettingsScreen(
     if (showClearHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showClearHistoryDialog = false },
-            containerColor = SatarkCard,
+            containerColor = LocalSatarkColors.current.surface,
             title = {
-                Text("Clear Incident History?", fontWeight = FontWeight.Bold, color = SatarkNavy)
+                Text("Clear Incident History?", fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
             },
             text = {
                 Text(
                     text = "Are you sure you want to clear your local emergency audit log? This will remove all previous activation entries from local storage.",
                     fontSize = 13.sp,
-                    color = SatarkText
+                    color = LocalSatarkColors.current.primaryText
                 )
             },
             confirmButton = {
@@ -1701,14 +1727,14 @@ fun ProfileSettingsScreen(
                         viewModel.clearSosHistory()
                         showClearHistoryDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkEmergencyCrimson)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.danger)
                 ) {
                     Text("Clear All")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {
-                    Text("Cancel", color = SatarkMuted)
+                    Text("Cancel", color = LocalSatarkColors.current.tertiaryText)
                 }
             }
         )
@@ -1729,9 +1755,9 @@ private fun SettingsSectionCard(
             .fillMaxWidth()
             .testTag(testTag),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = SatarkCard),
+        colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, SatarkBorder)
+        border = BorderStroke(1.dp, LocalSatarkColors.current.border)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1755,18 +1781,18 @@ private fun SettingsSectionCard(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = SatarkNavy
+                        color = LocalSatarkColors.current.primaryText
                     )
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = SatarkMuted
+                        color = LocalSatarkColors.current.tertiaryText
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = SatarkBorder)
+            HorizontalDivider(color = LocalSatarkColors.current.border)
             Spacer(modifier = Modifier.height(14.dp))
 
             content()
@@ -1777,9 +1803,9 @@ private fun SettingsSectionCard(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(text = label, fontSize = 11.sp, color = SatarkMuted)
+        Text(text = label, fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SatarkNavy)
+        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = LocalSatarkColors.current.primaryText)
     }
 }
 
@@ -1792,8 +1818,8 @@ private fun PermissionStatusRow(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = SatarkPage,
-        border = BorderStroke(1.dp, SatarkBorder),
+        color = LocalSatarkColors.current.background,
+        border = BorderStroke(1.dp, LocalSatarkColors.current.border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1808,34 +1834,34 @@ private fun PermissionStatusRow(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(if (isGranted) SatarkSafeGreen.copy(alpha = 0.12f) else SatarkWarningAmber.copy(alpha = 0.12f)),
+                        .background(if (isGranted) LocalSatarkColors.current.success.copy(alpha = 0.12f) else LocalSatarkColors.current.warning.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (isGranted) SatarkSafeGreen else SatarkWarningAmber,
+                        tint = if (isGranted) LocalSatarkColors.current.success else LocalSatarkColors.current.warning,
                         modifier = Modifier.size(18.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = SatarkNavy)
-                    Text(text = subtitle, fontSize = 10.sp, color = SatarkMuted)
+                    Text(text = title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = LocalSatarkColors.current.primaryText)
+                    Text(text = subtitle, fontSize = 10.sp, color = LocalSatarkColors.current.tertiaryText)
                 }
             }
 
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(if (isGranted) SatarkSafeGreen.copy(alpha = 0.12f) else SatarkWarningAmber.copy(alpha = 0.12f))
+                    .background(if (isGranted) LocalSatarkColors.current.success.copy(alpha = 0.12f) else LocalSatarkColors.current.warning.copy(alpha = 0.12f))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         if (isGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
                         contentDescription = null,
-                        tint = if (isGranted) SatarkSafeGreen else SatarkWarningAmber,
+                        tint = if (isGranted) LocalSatarkColors.current.success else LocalSatarkColors.current.warning,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -1843,10 +1869,51 @@ private fun PermissionStatusRow(
                         text = if (isGranted) "READY" else "ACTION NEEDED",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isGranted) SatarkSafeGreen else SatarkWarningAmber
+                        color = if (isGranted) LocalSatarkColors.current.success else LocalSatarkColors.current.warning
                     )
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ThemeOptionCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) LocalSatarkColors.current.primaryLight else LocalSatarkColors.current.background,
+        border = BorderStroke(
+            1.dp,
+            if (isSelected) LocalSatarkColors.current.primary else LocalSatarkColors.current.border
+        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                icon,
+                contentDescription = title,
+                tint = if (isSelected) LocalSatarkColors.current.primary else LocalSatarkColors.current.secondaryText,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) LocalSatarkColors.current.primary else LocalSatarkColors.current.secondaryText
+            )
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.theme.LocalSatarkColors
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -38,16 +40,6 @@ import com.example.data.model.EmergencyContact
 import com.example.domain.SmsDispatchResult
 import com.example.ui.SatarkViewModel
 
-private val SatarkNavy = Color(0xFF0F172A)
-private val SatarkText = Color(0xFF1E293B)
-private val SatarkMuted = Color(0xFF64748B)
-private val SatarkCard = Color(0xFFFFFFFF)
-private val SatarkBorder = Color(0xFFE2E8F0)
-private val SatarkBlue = Color(0xFF2563EB)
-private val SatarkEmergencyCrimson = Color(0xFFDC2626)
-private val SatarkSafeGreen = Color(0xFF16A34A)
-private val SatarkWarningAmber = Color(0xFFD97706)
-private val SatarkSafetyTeal = Color(0xFF0891B2)
 
 @Composable
 fun SosDialog(
@@ -78,8 +70,8 @@ fun SosDialog(
                 .fillMaxHeight(0.92f)
                 .testTag("sos_emergency_dialog"),
             shape = RoundedCornerShape(24.dp),
-            color = Color(0xFFF8FAFC),
-            border = BorderStroke(1.5.dp, SatarkEmergencyCrimson.copy(alpha = 0.4f)),
+            color = LocalSatarkColors.current.background,
+            border = BorderStroke(1.5.dp, LocalSatarkColors.current.danger.copy(alpha = 0.4f)),
             shadowElevation = 12.dp
         ) {
             Column(
@@ -103,7 +95,7 @@ fun SosDialog(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(SatarkEmergencyCrimson),
+                                .background(LocalSatarkColors.current.danger),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -119,12 +111,12 @@ fun SosDialog(
                                 text = "EMERGENCY SOS ACTIVE",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Black,
-                                color = SatarkEmergencyCrimson
+                                color = LocalSatarkColors.current.danger
                             )
                             Text(
                                 text = "Automated Emergency Response Dispatched",
                                 fontSize = 11.sp,
-                                color = SatarkMuted
+                                color = LocalSatarkColors.current.tertiaryText
                             )
                         }
                     }
@@ -135,7 +127,7 @@ fun SosDialog(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close SOS",
-                            tint = SatarkNavy
+                            tint = LocalSatarkColors.current.primaryText
                         )
                     }
                 }
@@ -148,14 +140,14 @@ fun SosDialog(
                         .fillMaxWidth()
                         .testTag("sos_automated_sms_card"),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
+                    colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
                     border = BorderStroke(
                         1.dp,
                         when {
-                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen.copy(alpha = 0.5f)
-                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber.copy(alpha = 0.5f)
-                            dispatchState?.isDispatching == true -> SatarkBlue.copy(alpha = 0.4f)
-                            else -> SatarkBorder
+                            dispatchState?.directSmsSuccess == true -> LocalSatarkColors.current.success.copy(alpha = 0.5f)
+                            dispatchState?.fallbackIntent != null -> LocalSatarkColors.current.warning.copy(alpha = 0.5f)
+                            dispatchState?.isDispatching == true -> LocalSatarkColors.current.primary.copy(alpha = 0.4f)
+                            else -> LocalSatarkColors.current.border
                         }
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -176,10 +168,10 @@ fun SosDialog(
                                         .clip(CircleShape)
                                         .background(
                                             when {
-                                                dispatchState?.directSmsSuccess == true -> SatarkSafeGreen.copy(alpha = 0.15f)
-                                                dispatchState?.fallbackIntent != null -> SatarkWarningAmber.copy(alpha = 0.15f)
-                                                dispatchState?.isDispatching == true -> SatarkBlue.copy(alpha = 0.15f)
-                                                else -> SatarkBorder
+                                                dispatchState?.directSmsSuccess == true -> LocalSatarkColors.current.success.copy(alpha = 0.15f)
+                                                dispatchState?.fallbackIntent != null -> LocalSatarkColors.current.warning.copy(alpha = 0.15f)
+                                                dispatchState?.isDispatching == true -> LocalSatarkColors.current.primary.copy(alpha = 0.15f)
+                                                else -> LocalSatarkColors.current.border
                                             }
                                         ),
                                     contentAlignment = Alignment.Center
@@ -193,10 +185,10 @@ fun SosDialog(
                                         },
                                         contentDescription = null,
                                         tint = when {
-                                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen
-                                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber
-                                            dispatchState?.isDispatching == true -> SatarkBlue
-                                            else -> SatarkMuted
+                                            dispatchState?.directSmsSuccess == true -> LocalSatarkColors.current.success
+                                            dispatchState?.fallbackIntent != null -> LocalSatarkColors.current.warning
+                                            dispatchState?.isDispatching == true -> LocalSatarkColors.current.primary
+                                            else -> LocalSatarkColors.current.tertiaryText
                                         },
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -208,7 +200,7 @@ fun SosDialog(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp,
-                                        color = SatarkNavy
+                                        color = LocalSatarkColors.current.primaryText
                                     )
                                     Text(
                                         text = when {
@@ -220,9 +212,9 @@ fun SosDialog(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = when {
-                                            dispatchState?.directSmsSuccess == true -> SatarkSafeGreen
-                                            dispatchState?.fallbackIntent != null -> SatarkWarningAmber
-                                            else -> SatarkBlue
+                                            dispatchState?.directSmsSuccess == true -> LocalSatarkColors.current.success
+                                            dispatchState?.fallbackIntent != null -> LocalSatarkColors.current.warning
+                                            else -> LocalSatarkColors.current.primary
                                         }
                                     )
                                 }
@@ -240,7 +232,7 @@ fun SosDialog(
                             },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = SatarkText
+                            color = LocalSatarkColors.current.primaryText
                         )
 
                         // 1-Tap Fallback Action Button when OS requires user confirmation
@@ -257,7 +249,7 @@ fun SosDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("launch_fallback_sms_button"),
-                                colors = ButtonDefaults.buttonColors(containerColor = SatarkWarningAmber),
+                                colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.warning),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null, tint = Color.White)
@@ -284,12 +276,12 @@ fun SosDialog(
                                 text = if (showMessagePreview) "Hide Message Details" else "View Dispatched Message Content",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SatarkBlue
+                                color = LocalSatarkColors.current.primary
                             )
                             Icon(
                                 imageVector = if (showMessagePreview) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                 contentDescription = null,
-                                tint = SatarkBlue,
+                                tint = LocalSatarkColors.current.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -306,7 +298,7 @@ fun SosDialog(
                                     text = dispatchState?.messageSent?.ifBlank { null }
                                         ?: "EMERGENCY ALERT — SATARK SOS ACTIVATED.\nUser: ${userProfile.fullName}\nLocation: $mapsUrl\nTime: Immediate",
                                     fontSize = 11.sp,
-                                    color = SatarkText,
+                                    color = LocalSatarkColors.current.primaryText,
                                     lineHeight = 15.sp
                                 )
                             }
@@ -322,8 +314,8 @@ fun SosDialog(
                         .fillMaxWidth()
                         .testTag("sos_gps_location_card"),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                    border = BorderStroke(1.dp, SatarkBorder),
+                    colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -337,13 +329,13 @@ fun SosDialog(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(SatarkSafetyTeal.copy(alpha = 0.12f)),
+                                        .background(LocalSatarkColors.current.primary.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.GpsFixed,
                                         contentDescription = null,
-                                        tint = SatarkSafetyTeal,
+                                        tint = LocalSatarkColors.current.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -352,18 +344,18 @@ fun SosDialog(
                                     text = "LIVE GPS COORDINATES",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = SatarkNavy,
+                                    color = LocalSatarkColors.current.primaryText,
                                     letterSpacing = 0.5.sp
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = SatarkSafeGreen.copy(alpha = 0.12f)
+                                color = LocalSatarkColors.current.success.copy(alpha = 0.12f)
                             ) {
                                 Text(
                                     text = if (loc != null) "HIGH-ACCURACY LOCK" else "BEACON ACTIVE",
                                     fontSize = 9.sp,
-                                    color = SatarkSafeGreen,
+                                    color = LocalSatarkColors.current.success,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -375,13 +367,13 @@ fun SosDialog(
                             text = coordinatesText,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SatarkNavy
+                            color = LocalSatarkColors.current.primaryText
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = mapsUrl,
                             fontSize = 12.sp,
-                            color = SatarkBlue,
+                            color = LocalSatarkColors.current.primary,
                             textDecoration = TextDecoration.Underline,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -408,7 +400,7 @@ fun SosDialog(
                         .fillMaxWidth()
                         .height(52.dp)
                         .testTag("dial_112_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkEmergencyCrimson),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.danger),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(Icons.Default.Phone, contentDescription = "Call 112", tint = Color.White)
@@ -434,8 +426,8 @@ fun SosDialog(
                             .height(46.dp)
                             .testTag("dial_women_helpline_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkEmergencyCrimson),
-                        border = BorderStroke(1.dp, SatarkEmergencyCrimson.copy(alpha = 0.4f))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalSatarkColors.current.danger),
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.danger.copy(alpha = 0.4f))
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -449,8 +441,8 @@ fun SosDialog(
                             .height(46.dp)
                             .testTag("dial_ambulance_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SatarkBlue),
-                        border = BorderStroke(1.dp, SatarkBlue.copy(alpha = 0.4f))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalSatarkColors.current.primary),
+                        border = BorderStroke(1.dp, LocalSatarkColors.current.primary.copy(alpha = 0.4f))
                     ) {
                         Icon(Icons.Default.LocalHospital, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -471,7 +463,7 @@ fun SosDialog(
                         .fillMaxWidth()
                         .height(46.dp)
                         .testTag("broadcast_location_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = SatarkBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.primary),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Default.ShareLocation, contentDescription = "Share Location", tint = Color.White)
@@ -490,8 +482,8 @@ fun SosDialog(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SatarkCard),
-                    border = BorderStroke(1.dp, SatarkBorder),
+                    colors = CardDefaults.cardColors(containerColor = LocalSatarkColors.current.surface),
+                    border = BorderStroke(1.dp, LocalSatarkColors.current.border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -504,13 +496,13 @@ fun SosDialog(
                                 text = "Emergency Guardians (${contacts.size})",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SatarkNavy
+                                color = LocalSatarkColors.current.primaryText
                             )
                             if (contacts.any { it.isPrimary }) {
                                 Text(
                                     text = "Primary Configured",
                                     fontSize = 11.sp,
-                                    color = SatarkSafeGreen,
+                                    color = LocalSatarkColors.current.success,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -522,7 +514,7 @@ fun SosDialog(
                             Text(
                                 text = "No guardians registered. Add emergency contacts in Settings to enable automated broadcasts.",
                                 fontSize = 12.sp,
-                                color = SatarkMuted
+                                color = LocalSatarkColors.current.tertiaryText
                             )
                         } else {
                             contacts.forEach { contact ->
@@ -539,19 +531,19 @@ fun SosDialog(
                                                 text = contact.name,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 13.sp,
-                                                color = SatarkNavy
+                                                color = LocalSatarkColors.current.primaryText
                                             )
                                             if (contact.isPrimary) {
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
-                                                    color = SatarkBlue.copy(alpha = 0.12f),
+                                                    color = LocalSatarkColors.current.primary.copy(alpha = 0.12f),
                                                     shape = RoundedCornerShape(4.dp)
                                                 ) {
                                                     Text(
                                                         "PRIMARY",
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = SatarkBlue,
+                                                        color = LocalSatarkColors.current.primary,
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -560,7 +552,7 @@ fun SosDialog(
                                         Text(
                                             text = "${contact.relationship} • ${contact.phone}",
                                             fontSize = 11.sp,
-                                            color = SatarkMuted
+                                            color = LocalSatarkColors.current.tertiaryText
                                         )
                                     }
                                     IconButton(
@@ -570,7 +562,7 @@ fun SosDialog(
                                         Icon(
                                             Icons.Default.Call,
                                             contentDescription = "Call ${contact.name}",
-                                            tint = SatarkSafeGreen
+                                            tint = LocalSatarkColors.current.success
                                         )
                                     }
                                 }
@@ -585,7 +577,7 @@ fun SosDialog(
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SatarkNavy,
+                        containerColor = LocalSatarkColors.current.primaryText,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(14.dp),
