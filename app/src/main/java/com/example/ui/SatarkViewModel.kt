@@ -43,7 +43,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch // or wherever your ViewModel lives
+
+
+import androidx.lifecycle.viewModelScope
+
+import com.example.domain.DeviceSecurityScanner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EmergencyDispatchState(
     val isDispatching: Boolean = false,
@@ -76,7 +85,24 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val sosSettingsRepo = SosSettingsRepository(application)
     val sosSettings: StateFlow<SosSettings> = sosSettingsRepo.settings
     val threatsRepo = ThreatsRepository()
-    val activeThreats: StateFlow<List<ActiveThreatItem>> = threatsRepo.threats
+
+    // Holds the real live threat data
+    private val _liveCyberThreat = MutableStateFlow<ActiveThreatItem?>(null)
+
+    // Combines the mock repository data with the real live data
+    val activeThreats: StateFlow<List<ActiveThreatItem>> = kotlinx.coroutines.flow.combine(
+        threatsRepo.threats,
+        _liveCyberThreat
+    ) { repoThreats, liveCyber ->
+        val updatedList = repoThreats.toMutableList()
+        if (liveCyber != null) {
+            // Remove the fake static CYBER threat from the repository
+            updatedList.removeAll { it.category == "CYBER" }
+            // Insert the real live device audit at the top of the list
+            updatedList.add(0, liveCyber)
+        }
+        updatedList
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val bluffCallManager = BluffCallManager(application, viewModelScope)
     val userProfileRepo = UserProfileRepository(application)
     val userProfile: StateFlow<UserProfile> = userProfileRepo.profile
@@ -114,6 +140,30 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     // Active Threat Inspector
     private val _inspectedThreat = MutableStateFlow<ActiveThreatItem?>(null)
     val inspectedThreat: StateFlow<ActiveThreatItem?> = _inspectedThreat.asStateFlow()
+
+    private val securityScanner = DeviceSecurityScanner(application)
+
+    // This state holds the threat currently being viewed in the dialog
+    private val _selectedThreat = MutableStateFlow<ActiveThreatItem?>(null)
+    val selectedThreat: StateFlow<ActiveThreatItem?> = _selectedThreat.asStateFlow()
+
+    // Call this when the user clicks the "Cyber Threat" button or card on the dashboard
+    fun runCyberSecurityScanAndShowDialog() {
+        viewModelScope.launch {
+            // Run the scan on an IO thread because packageManager can be slow
+            val liveThreatData = withContext(Dispatchers.IO) {
+                securityScanner.generateRealTimeThreatReport()
+            }
+            // Expose the real data to the UI to open the dialog
+            _selectedThreat.value = liveThreatData
+        }
+    }
+
+    fun dismissThreatDialog() {
+        _selectedThreat.value = null
+    }
+
+
 
     // Hardware Button & Shake Correlation Tracking
     private var lastVolumeUpTimestamp: Long = 0L
@@ -166,6 +216,19 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
             _testShakeCount.value = count
             _testShakeForce.value = force
         }
+
+        loadLiveCyberThreat()
+    }
+
+    private fun loadLiveCyberThreat() {
+        viewModelScope.launch {
+            // Run the live device audit in the background
+            val liveData = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                securityScanner.generateRealTimeThreatReport()
+            }
+            // Expose it to the combine block we created in step 1
+            _liveCyberThreat.value = liveData
+        }
     }
 
     private fun syncShakeDetectorSettings() {
@@ -198,6 +261,15 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         shakeDetector.start() // resume normal mode
     }
 
+    fun runCyberSecurityScan() {
+        viewModelScope.launch {
+            val liveThreatData = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                securityScanner.generateRealTimeThreatReport()
+            }
+            // This reuses your existing architecture to open the dialog!
+            inspectThreat(liveThreatData)
+        }
+    }
     /**
      * Handles detected physical shake motion according to configured activationMode.
      */

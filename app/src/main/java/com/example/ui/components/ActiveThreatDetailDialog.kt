@@ -4,9 +4,12 @@ import com.example.ui.theme.LocalSatarkColors
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +59,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.ActiveThreatItem
 import com.example.data.model.ThreatDetails
 import com.example.ui.theme.SatarkPrimary
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 
 @Composable
 fun ActiveThreatDetailDialog(
@@ -374,30 +382,74 @@ fun ActiveThreatDetailDialog(
                                 )
                             }
 
+                            // EXPANDABLE PERMISSIONS LOGIC HERE
+                            // EXPANDABLE PERMISSIONS LOGIC HERE
                             items(details.sensitivePermissionsGranted) { perm ->
-                                Row(
+                                var isExpanded by remember { mutableStateOf(false) }
+
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                        .padding(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .clickable { isExpanded = !isExpanded } // Make it clickable!
+                                        .padding(10.dp)
                                 ) {
-                                    Text(
-                                        text = perm.permissionName,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "${perm.appsCount} apps (${perm.riskLevel})",
-                                        fontSize = 11.sp,
-                                        color = if (perm.isCritical) LocalSatarkColors.current.warning else LocalSatarkColors.current.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = perm.permissionName,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${perm.appsCount} apps (${perm.riskLevel})",
+                                                fontSize = 11.sp,
+                                                color = if (perm.isCritical) LocalSatarkColors.current.warning else LocalSatarkColors.current.primary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+
+                                        // Added Dropdown Arrow Indicator
+                                        Icon(
+                                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Expand",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    // Reveal the list of apps when expanded
+                                    if (isExpanded) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        if (perm.appsList.isNotEmpty()) {
+                                            perm.appsList.forEach { appName ->
+                                                Text(
+                                                    text = "• $appName",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Text(
+                                                text = "No third-party apps have this permission.",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
+
                         }
 
                         is ThreatDetails.DisasterDetails -> {

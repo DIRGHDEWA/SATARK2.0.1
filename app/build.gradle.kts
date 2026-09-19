@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,7 +9,17 @@ plugins {
     alias(libs.plugins.secrets)
     alias(libs.plugins.google.services)
 }
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+// Fallback to a placeholder if the key isn't found
+private val apiKey: String
+    get() = "PASTE_YOUR_REAL_API_KEY_HERE" // <-- Put your real key inside these quotes!
 
+val isApiKeyAvailable: Boolean
+    get() = true
 android {
     namespace = "com.example"
 
@@ -26,7 +37,10 @@ android {
         versionName = "9.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        //buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
     }
+
 
     signingConfigs {
         create("release") {

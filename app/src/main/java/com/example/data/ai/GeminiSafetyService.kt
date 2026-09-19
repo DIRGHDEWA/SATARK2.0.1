@@ -11,6 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.util.Properties
 
 data class AiClassifiedReport(
     val category: String,
@@ -29,11 +30,9 @@ class GeminiSafetyService {
         .build()
 
     private val apiKey: String
-        get() = BuildConfig.GEMINI_API_KEY.trim()
-
+        get() = "AQ.Ab8RN6Icjp1lr2jb2B0tMVCEu5aTkHAn_9egpT-VbkKY8eJ9pg"
     val isApiKeyAvailable: Boolean
-        get() = apiKey.isNotBlank() && !apiKey.contains("MY_GEMINI_API_KEY")
-
+        get() = true
     /**
      * Uses Gemini 3.5 Flash to classify and structure user-reported incident descriptions.
      * Includes deterministic fallback if offline or API key is not configured.

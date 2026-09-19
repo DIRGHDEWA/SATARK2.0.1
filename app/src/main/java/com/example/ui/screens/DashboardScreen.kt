@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.theme.LocalSatarkColors
-
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +32,11 @@ import com.example.ui.components.ActiveThreatDetailDialog
 import com.example.ui.components.AddReportDialog
 import com.example.ui.components.FakeCallLauncherDialog
 import com.example.ui.components.SatarkCenteredHeader
-
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.components.ActiveThreatDetailDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +50,8 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("satark_profile_prefs", Context.MODE_PRIVATE) }
+    val profileImageUri by remember { mutableStateOf(prefs.getString("profile_image_uri", null)) }
     val currentRisk by viewModel.currentRiskScore.collectAsState()
     val activeSimulationPreset by viewModel.activeSimulationPreset.collectAsState()
     val safePlaces by viewModel.safePlaces.collectAsState()
@@ -97,45 +103,19 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            onClick = onNavigateToAlerts,
-                            shape = CircleShape,
-                            color = LocalSatarkColors.current.surface,
-                            border = BorderStroke(1.dp, LocalSatarkColors.current.border),
-                            modifier = Modifier.testTag("alerts_top_bar_button")
-                        ) {
-                            Box(modifier = Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.NotificationsNone,
-                                    contentDescription = "Live Alerts",
-                                    tint = LocalSatarkColors.current.primaryText,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                if (threats.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .align(Alignment.TopEnd)
-                                            .clip(CircleShape)
-                                            .background(LocalSatarkColors.current.danger)
-                                    )
-                                }
-                            }
-                        }
+
 
                         Surface(
                             onClick = onNavigateToGuardians,
                             shape = CircleShape,
                             color = LocalSatarkColors.current.surface,
                             border = BorderStroke(1.dp, LocalSatarkColors.current.border),
-                            modifier = Modifier.testTag("settings_top_bar_button")
+                            modifier = Modifier.testTag("profile_top_bar_button")
                         ) {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = "Settings & Emergency Protocols",
-                                tint = LocalSatarkColors.current.primaryText,
-                                modifier = Modifier.padding(10.dp).size(20.dp)
-                            )
+                            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                // Calls the avatar component from your Profile screen
+                                com.example.ui.screens.LocalProfileAvatar(uriString = profileImageUri, size = 40.dp)
+                            }
                         }
                     }
                 }
@@ -378,6 +358,8 @@ fun DashboardScreen(
                 Text("Quick actions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 8.dp)) {
+
+
                     item {
                         PremiumActionCard(
                             title = "Fake Call",
@@ -552,7 +534,6 @@ fun DashboardScreen(
             }
         }
     }
-
     if (showReportDialog) {
         AddReportDialog(
             aiClassification = aiClassification,
@@ -568,7 +549,6 @@ fun DashboardScreen(
             }
         )
     }
-
     if (showFakeCallLauncher) {
         FakeCallLauncherDialog(
             onTriggerCall = { delaySeconds, callerName, relation ->
@@ -590,7 +570,6 @@ fun DashboardScreen(
         )
     }
 }
-
 @Composable
 private fun PremiumActionCard(
     title: String,
@@ -622,7 +601,6 @@ private fun PremiumActionCard(
         }
     }
 }
-
 @Composable
 private fun SensorMetricPill(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(

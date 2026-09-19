@@ -65,5 +65,6 @@ data class PermissionAuditItem(
     val permissionName: String,
     val appsCount: Int,
     val riskLevel: String,
-    val isCritical: Boolean
+    val isCritical: Boolean,
+    val appsList: List<String> = emptyList()
 )
