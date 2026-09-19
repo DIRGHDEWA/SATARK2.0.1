@@ -142,25 +142,47 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val inspectedThreat: StateFlow<ActiveThreatItem?> = _inspectedThreat.asStateFlow()
 
     private val securityScanner = DeviceSecurityScanner(application)
+    val deviceSecurityRepo = com.example.data.repository.DeviceSecurityRepository(securityScanner)
+
+    private val _isScanningSecurity = MutableStateFlow(false)
+    val isScanningSecurity: StateFlow<Boolean> = _isScanningSecurity.asStateFlow()
 
     // This state holds the threat currently being viewed in the dialog
     private val _selectedThreat = MutableStateFlow<ActiveThreatItem?>(null)
     val selectedThreat: StateFlow<ActiveThreatItem?> = _selectedThreat.asStateFlow()
 
+    fun rescanCyberThreat() {
+        viewModelScope.launch {
+            _isScanningSecurity.value = true
+            val liveThreatData = withContext(Dispatchers.IO) {
+                deviceSecurityRepo.runScan()
+            }
+            _liveCyberThreat.value = liveThreatData
+            if (_inspectedThreat.value?.category == "CYBER") {
+                _inspectedThreat.value = liveThreatData
+            }
+            _selectedThreat.value = liveThreatData
+            _isScanningSecurity.value = false
+        }
+    }
+
     // Call this when the user clicks the "Cyber Threat" button or card on the dashboard
     fun runCyberSecurityScanAndShowDialog() {
         viewModelScope.launch {
-            // Run the scan on an IO thread because packageManager can be slow
+            _isScanningSecurity.value = true
             val liveThreatData = withContext(Dispatchers.IO) {
-                securityScanner.generateRealTimeThreatReport()
+                deviceSecurityRepo.runScan()
             }
-            // Expose the real data to the UI to open the dialog
+            _liveCyberThreat.value = liveThreatData
+            _inspectedThreat.value = liveThreatData
             _selectedThreat.value = liveThreatData
+            _isScanningSecurity.value = false
         }
     }
 
     fun dismissThreatDialog() {
         _selectedThreat.value = null
+        _inspectedThreat.value = null
     }
 
 
@@ -569,7 +591,12 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun inspectThreat(threat: ActiveThreatItem?) {
-        _inspectedThreat.value = threat
+        if (threat?.category == "CYBER") {
+            _inspectedThreat.value = _liveCyberThreat.value ?: threat
+            rescanCyberThreat()
+        } else {
+            _inspectedThreat.value = threat
+        }
     }
 
     fun clearInspectedThreat() {

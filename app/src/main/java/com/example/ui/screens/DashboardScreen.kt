@@ -560,15 +560,6 @@ fun DashboardScreen(
             }
         )
     }
-
-    if (inspectedThreat != null) {
-        ActiveThreatDetailDialog(
-            threat = inspectedThreat!!,
-            onDismiss = {
-                viewModel.clearInspectedThreat()
-            }
-        )
-    }
 }
 @Composable
 private fun PremiumActionCard(

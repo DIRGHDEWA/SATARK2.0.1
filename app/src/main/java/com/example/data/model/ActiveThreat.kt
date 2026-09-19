@@ -42,7 +42,15 @@ sealed class ThreatDetails {
         val screenLockProtected: Boolean,
         val developerOptionsEnabled: Boolean,
         val unknownSourcesBlocked: Boolean,
-        val recommendations: List<String>
+        val recommendations: List<String>,
+        val isVpnActive: Boolean = false,
+        val wifiSecurityStatus: String = "Protected",
+        val isWifiSecure: Boolean = true,
+        val isRooted: Boolean = false,
+        val isAdbEnabled: Boolean = false,
+        val actionsRequiredCount: Int = 0,
+        val scannedAppsCount: Int = 0,
+        val securityIssues: List<SecurityActionIssue> = emptyList()
     ) : ThreatDetails()
 
     data class DisasterDetails(
@@ -67,4 +75,12 @@ data class PermissionAuditItem(
     val riskLevel: String,
     val isCritical: Boolean,
     val appsList: List<String> = emptyList()
+)
+
+data class SecurityActionIssue(
+    val id: String,
+    val title: String,
+    val description: String,
+    val isCritical: Boolean,
+    val settingsAction: String? = null
 )

@@ -36,6 +36,7 @@ fun SatarkApp(
     val countdownSeconds by viewModel.sosCountdownSecondsRemaining.collectAsState()
     val activeSosTriggerMethod by viewModel.activeSosTriggerMethod.collectAsState()
     val inspectedThreat by viewModel.inspectedThreat.collectAsState()
+    val isScanningSecurity by viewModel.isScanningSecurity.collectAsState()
 
     val isFakeCallActive by viewModel.isFakeCallActive.collectAsState()
     val isCallIncoming by viewModel.bluffCallManager.isCallIncoming.collectAsState()
@@ -170,7 +171,9 @@ fun SatarkApp(
     inspectedThreat?.let { threat ->
         ActiveThreatDetailDialog(
             threat = threat,
-            onDismiss = { viewModel.clearInspectedThreat() }
+            onDismiss = { viewModel.clearInspectedThreat() },
+            onRescan = { viewModel.rescanCyberThreat() },
+            isRescanning = isScanningSecurity
         )
     }
 }
