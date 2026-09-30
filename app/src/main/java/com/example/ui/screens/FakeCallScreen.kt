@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.ui.theme.LocalSatarkColors
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +40,19 @@ fun FakeCallScreen(
     val durationSeconds by bcm.callDurationSeconds.collectAsStateWithLifecycle()
     val script by bcm.activeScript.collectAsStateWithLifecycle()
     val scriptIndex by bcm.currentScriptIndex.collectAsStateWithLifecycle()
+
+    // Handle system back button to cleanly stop ringtone and dismiss fake call
+    BackHandler {
+        bcm.endCall()
+        onDismiss()
+    }
+
+    // Ensure audio stops if FakeCallScreen leaves composition
+    DisposableEffect(Unit) {
+        onDispose {
+            bcm.endCall()
+        }
+    }
 
     // Pulsing animation for incoming call
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")

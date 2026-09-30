@@ -1,8 +1,14 @@
 package com.example.domain
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -36,8 +42,13 @@ class BluffCallManager(
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
+    private val audioManager: AudioManager? = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var fallbackRingtone: Ringtone? = null
     private var toneGenerator: ToneGenerator? = null
-    private var ringingJob: Job? = null
+    private var toneJob: Job? = null
+    private var vibrationJob: Job? = null
     private var scheduledCallJob: Job? = null
 
     private val _isScheduled = MutableStateFlow(false)
@@ -155,19 +166,148 @@ class BluffCallManager(
     }
 
     private fun startRingtoneAndVibration() {
-        ringingJob?.cancel()
-        ringingJob = scope.launch {
-            try {
-                toneGenerator = ToneGenerator(AudioManager.STREAM_RING, 75)
-            } catch (e: Exception) {
-                toneGenerator = null
+        stopRingtoneAndVibration()
+
+        // 1. Request Audio Focus for incoming call ringtone
+        requestAudioFocus()
+
+        // 2. Start continuous audio ringtone loop
+        playContinuousRingtone()
+
+        // 3. Start synchronized rhythmic phone vibration loop
+        startContinuousVibration()
+    }
+
+    private fun requestAudioFocus() {
+        try {
+            audioManager?.let { am ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val playbackAttributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+
+                    val afr = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(playbackAttributes)
+                        .setAcceptsDelayedFocusGain(false)
+                        .setOnAudioFocusChangeListener { /* handle transient focus change if needed */ }
+                        .build()
+
+                    audioFocusRequest = afr
+                    am.requestAudioFocus(afr)
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.requestAudioFocus(
+                        null,
+                        AudioManager.STREAM_RING,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                    )
+                }
             }
+        } catch (e: Exception) {
+            // Audio focus request failure shouldn't crash app
+        }
+    }
 
-            val vibrationPattern = longArrayOf(0, 1000, 800, 1000, 800)
+    private fun abandonAudioFocus() {
+        try {
+            audioManager?.let { am ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+                    audioFocusRequest = null
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.abandonAudioFocus(null)
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+    }
 
+    private fun playContinuousRingtone() {
+        var ringtoneUri: Uri? = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
+        if (ringtoneUri == null) {
+            ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        }
+        if (ringtoneUri == null) {
+            ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        }
+
+        var playerStarted = false
+
+        if (ringtoneUri != null) {
+            try {
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(context, ringtoneUri)
+                    val attributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setLegacyStreamType(AudioManager.STREAM_RING)
+                        .build()
+                    setAudioAttributes(attributes)
+                    isLooping = true
+                    prepare()
+                    start()
+                }
+                playerStarted = true
+            } catch (e: Exception) {
+                mediaPlayer?.release()
+                mediaPlayer = null
+                playerStarted = false
+            }
+        }
+
+        // Secondary fallback: Ringtone object with looping if supported
+        if (!playerStarted && ringtoneUri != null) {
+            try {
+                fallbackRingtone = RingtoneManager.getRingtone(context, ringtoneUri)?.apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        isLooping = true
+                    }
+                    val attributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    audioAttributes = attributes
+                    play()
+                }
+                if (fallbackRingtone != null && fallbackRingtone?.isPlaying == true) {
+                    playerStarted = true
+                }
+            } catch (e: Exception) {
+                fallbackRingtone = null
+                playerStarted = false
+            }
+        }
+
+        // Tertiary fallback: ToneGenerator pulse loop
+        if (!playerStarted) {
+            toneJob?.cancel()
+            toneJob = scope.launch {
+                try {
+                    toneGenerator = ToneGenerator(AudioManager.STREAM_RING, 85)
+                } catch (e: Exception) {
+                    toneGenerator = null
+                }
+                while (_isCallIncoming.value) {
+                    try {
+                        toneGenerator?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 1500)
+                    } catch (e: Exception) {
+                        // Ignore
+                    }
+                    delay(2500)
+                }
+            }
+        }
+    }
+
+    private fun startContinuousVibration() {
+        val vibrationPattern = longArrayOf(0, 1000, 1000)
+        vibrationJob?.cancel()
+        vibrationJob = scope.launch {
             while (_isCallIncoming.value) {
                 try {
-                    toneGenerator?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 900)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         vibrator?.vibrate(VibrationEffect.createWaveform(vibrationPattern, -1))
                     } else {
@@ -175,7 +315,7 @@ class BluffCallManager(
                         vibrator?.vibrate(vibrationPattern, -1)
                     }
                 } catch (e: Exception) {
-                    // Ignore sound errors
+                    // Ignore vibration errors
                 }
                 delay(2000)
             }
@@ -183,16 +323,51 @@ class BluffCallManager(
     }
 
     private fun stopRingtoneAndVibration() {
-        ringingJob?.cancel()
-        ringingJob = null
+        toneJob?.cancel()
+        toneJob = null
+
+        vibrationJob?.cancel()
+        vibrationJob = null
+
+        try {
+            if (mediaPlayer != null) {
+                if (mediaPlayer?.isPlaying == true) {
+                    mediaPlayer?.stop()
+                }
+                mediaPlayer?.reset()
+                mediaPlayer?.release()
+                mediaPlayer = null
+            }
+        } catch (e: Exception) {
+            mediaPlayer = null
+        }
+
+        try {
+            if (fallbackRingtone != null) {
+                if (fallbackRingtone?.isPlaying == true) {
+                    fallbackRingtone?.stop()
+                }
+                fallbackRingtone = null
+            }
+        } catch (e: Exception) {
+            fallbackRingtone = null
+        }
+
         try {
             toneGenerator?.stopTone()
             toneGenerator?.release()
+            toneGenerator = null
+        } catch (e: Exception) {
+            toneGenerator = null
+        }
+
+        try {
+            vibrator?.cancel()
         } catch (e: Exception) {
             // Ignore
         }
-        toneGenerator = null
-        vibrator?.cancel()
+
+        abandonAudioFocus()
     }
 
     private fun getDefaultScript(name: String, relation: String = "Family"): BluffConversationScript {

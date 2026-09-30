@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.ChatMessage
 import com.example.ui.SatarkViewModel
-import com.example.ui.components.SatarkCenteredHeader
 
 
 /**
@@ -109,10 +108,47 @@ fun AssistantScreen(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .testTag("assistant_screen")
     ) {
-        // Centered SATARK Header with Holographic Watermark
-        SatarkCenteredHeader()
+        // Compact top bar giving maximum vertical space to chat
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(LocalSatarkColors.current.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = LocalSatarkColors.current.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "SATARK AI Assistant",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalSatarkColors.current.primaryText
+                    )
+                    Text(
+                        text = "Real-time Personal Safety Intelligence",
+                        fontSize = 10.5.sp,
+                        color = LocalSatarkColors.current.tertiaryText
+                    )
+                }
+            }
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         // Critical Threat Direct-to-SOS Disclaimer Banner
         Card(
