@@ -134,6 +134,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val allSosEvents: StateFlow<List<SosEvent>> = repository.allSosEvents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val currentAssessment: StateFlow<com.example.data.model.RiskAssessment> = sensorFusionManager.currentAssessment
     val currentRiskScore: StateFlow<SafetyRiskScore> = sensorFusionManager.currentRiskScore
     val activeSimulationPreset: StateFlow<String?> = sensorFusionManager.activeSimulationPreset
 

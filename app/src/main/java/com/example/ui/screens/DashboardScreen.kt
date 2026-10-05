@@ -30,6 +30,7 @@ import com.example.data.model.RiskLevel
 import com.example.ui.SatarkViewModel
 import com.example.ui.components.ActiveThreatDetailDialog
 import com.example.ui.components.AddReportDialog
+import com.example.ui.components.DeveloperMlTestDialog
 import com.example.ui.components.FakeCallLauncherDialog
 import com.example.ui.components.SatarkCenteredHeader
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ fun DashboardScreen(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("satark_profile_prefs", Context.MODE_PRIVATE) }
     val profileImageUri by remember { mutableStateOf(prefs.getString("profile_image_uri", null)) }
+    val assessment by viewModel.currentAssessment.collectAsState()
     val currentRisk by viewModel.currentRiskScore.collectAsState()
     val activeSimulationPreset by viewModel.activeSimulationPreset.collectAsState()
     val safePlaces by viewModel.safePlaces.collectAsState()
@@ -63,29 +65,21 @@ fun DashboardScreen(
     var showReportDialog by remember { mutableStateOf(false) }
     var showFakeCallLauncher by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showMlTestDialog by remember { mutableStateOf(false) }
     var selectedThreatCategory by remember { mutableStateOf("ALL") }
 
     val isFakeCallScheduled by viewModel.bluffCallManager.isScheduled.collectAsState()
     val fakeCallSecondsLeft by viewModel.bluffCallManager.secondsUntilCall.collectAsState()
     val activeFakeCallerName by viewModel.fakeCallCallerName.collectAsState()
 
-    val statusColor = when (currentRisk.riskLevel) {
+    val statusColor = when (assessment.riskLevel) {
         RiskLevel.LOW_SAFE -> LocalSatarkColors.current.success
         RiskLevel.MEDIUM_ELEVATED -> LocalSatarkColors.current.warning
         RiskLevel.HIGH_CRITICAL -> LocalSatarkColors.current.danger
     }
 
-    val statusTitle = when (currentRisk.riskLevel) {
-        RiskLevel.LOW_SAFE -> "AREA LOOKS SAFE"
-        RiskLevel.MEDIUM_ELEVATED -> "STAY VIGILANT"
-        RiskLevel.HIGH_CRITICAL -> "HIGH RISK DETECTED"
-    }
-
-    val statusDescription = when (currentRisk.riskLevel) {
-        RiskLevel.LOW_SAFE -> "Your surroundings currently show low-risk signals."
-        RiskLevel.MEDIUM_ELEVATED -> "Some environmental signals need your attention."
-        RiskLevel.HIGH_CRITICAL -> "Critical signals detected. Consider moving to a safer place."
-    }
+    val statusTitle = assessment.primaryHeadline
+    val statusDescription = assessment.statusDescription
 
     LazyColumn(
         modifier = modifier
@@ -216,7 +210,7 @@ fun DashboardScreen(
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
-                                    "${currentRisk.overallScore}",
+                                    "${assessment.smoothedScore}",
                                     fontSize = 56.sp,
                                     lineHeight = 56.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -224,7 +218,11 @@ fun DashboardScreen(
                                 )
                                 Text(" / 100", fontSize = 16.sp, color = LocalSatarkColors.current.tertiaryText, modifier = Modifier.padding(bottom = 8.dp))
                             }
-                            Text("Real-time safety score", fontSize = 12.sp, color = LocalSatarkColors.current.tertiaryText)
+                            Text(
+                                "${assessment.confidence.name} Confidence • Quality ${assessment.confidenceScore}%",
+                                fontSize = 11.sp,
+                                color = LocalSatarkColors.current.tertiaryText
+                            )
                         }
 
                         Box(
@@ -235,7 +233,7 @@ fun DashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                when (currentRisk.riskLevel) {
+                                when (assessment.riskLevel) {
                                     RiskLevel.LOW_SAFE -> Icons.Default.CheckCircle
                                     RiskLevel.MEDIUM_ELEVATED -> Icons.Default.Warning
                                     RiskLevel.HIGH_CRITICAL -> Icons.Default.Emergency
@@ -249,18 +247,27 @@ fun DashboardScreen(
 
                     Spacer(Modifier.height(13.dp))
                     LinearProgressIndicator(
-                        progress = { currentRisk.overallScore.coerceIn(0, 100) / 100f },
+                        progress = { assessment.smoothedScore.coerceIn(0, 100) / 100f },
                         modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)),
                         color = statusColor,
                         trackColor = LocalSatarkColors.current.background
                     )
 
                     Spacer(Modifier.height(15.dp))
-                    Text(currentRisk.primaryThreatFactor, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primaryText)
+                    Text(
+                        if (assessment.topRiskFactors.isNotEmpty()) {
+                            "Signal: ${assessment.topRiskFactors.first().factorName}"
+                        } else {
+                            "Signal: ${assessment.protectiveFactors.firstOrNull()?.factorName ?: "Normal Safe Baseline"}"
+                        },
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalSatarkColors.current.primaryText
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(statusDescription, fontSize = 11.sp, lineHeight = 17.sp, color = LocalSatarkColors.current.tertiaryText)
                     Spacer(Modifier.height(8.dp))
-                    Text("Recommended: ${currentRisk.recommendedAction}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = statusColor)
+                    Text("Recommended: ${assessment.recommendedAction}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = statusColor)
                 }
             }
         }
@@ -522,17 +529,39 @@ fun DashboardScreen(
                             }
                         }
                         Spacer(Modifier.height(11.dp))
-                        val v = currentRisk.vector
+                        val v = assessment.featureVector
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            SensorMetricPill("Motion", String.format("%.2f", v.motionVariance), Modifier.weight(1f))
-                            SensorMetricPill("Light", String.format("%.2f", v.ambientLuxNormalized), Modifier.weight(1f))
-                            SensorMetricPill("Night", String.format("%.2f", v.timeOfDayRisk), Modifier.weight(1f))
-                            SensorMetricPill("Hotspot", String.format("%.2f", v.hotspotProximityRisk), Modifier.weight(1f))
+                            SensorMetricPill("Motion", String.format("%.2f", v[com.example.data.model.FeatureId.ACCELERATION_ANOMALY].normalizedValue), Modifier.weight(1f))
+                            SensorMetricPill("Light", String.format("%.2f", v[com.example.data.model.FeatureId.AMBIENT_LIGHT_LEVEL].normalizedValue), Modifier.weight(1f))
+                            SensorMetricPill("Night", String.format("%.2f", v[com.example.data.model.FeatureId.TIME_OF_DAY_RISK].normalizedValue), Modifier.weight(1f))
+                            SensorMetricPill("Location", String.format("%.2f", v[com.example.data.model.FeatureId.LOCATION_RISK].normalizedValue), Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(11.dp))
+                        OutlinedButton(
+                            onClick = { showMlTestDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(38.dp)
+                                .testTag("launch_ml_inspector_btn"),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, LocalSatarkColors.current.primary.copy(alpha = 0.5f))
+                        ) {
+                            Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp), tint = LocalSatarkColors.current.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Open ML Diagnostics & 15-D Inspector", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.primary)
                         }
                     }
                 }
             }
         }
+    }
+    if (showMlTestDialog) {
+        DeveloperMlTestDialog(
+            assessment = assessment,
+            activePreset = activeSimulationPreset,
+            onApplyPreset = { preset -> viewModel.applySimulationPreset(preset) },
+            onDismiss = { showMlTestDialog = false }
+        )
     }
     if (showReportDialog) {
         AddReportDialog(
