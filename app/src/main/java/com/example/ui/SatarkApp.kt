@@ -76,25 +76,27 @@ fun SatarkApp(
                 )
             }
         }
-        return
-    }
+    } else {
+        // Determine initial destination: IF logged in -> Dashboard, ELSE -> Login
+        val startDestination = remember {
+            if (authSession?.isLoggedIn == true) Screen.Dashboard.route else Screen.Login.route
+        }
 
-    // Determine initial destination: IF logged in -> Dashboard, ELSE -> Login
-    val startDestination = remember {
-        if (authSession?.isLoggedIn == true) Screen.Dashboard.route else Screen.Login.route
-    }
+        val isAuthScreen = currentRoute == Screen.Login.route || currentRoute == Screen.Signup.route
 
-    val isAuthScreen = currentRoute == Screen.Login.route || currentRoute == Screen.Signup.route
-
-    // Handle session termination / logout redirect
-    LaunchedEffect(authSession?.isLoggedIn) {
-        if (authSession?.isLoggedIn == false && !isAuthScreen && currentRoute != null) {
-            navController.navigate(Screen.Login.route) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
+        // Handle session termination / logout redirect
+        LaunchedEffect(authSession?.isLoggedIn) {
+            if (authSession?.isLoggedIn == false && !isAuthScreen && currentRoute != null) {
+                try {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                } catch (_: Exception) {
+                    navController.navigate(Screen.Login.route)
+                }
             }
         }
-    }
 
     if (isFakeCallActive || isCallIncoming || isCallAnswered) {
         FakeCallScreen(
@@ -206,9 +208,13 @@ fun SatarkApp(
                                 }
                             },
                             onLogout = {
-                                navController.navigate(Screen.Login.route) {
-                                    popUpTo(0) { inclusive = true }
-                                    launchSingleTop = true
+                                try {
+                                    navController.navigate(Screen.Login.route) {
+                                        popUpTo(navController.graph.id) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                } catch (_: Exception) {
+                                    navController.navigate(Screen.Login.route)
                                 }
                             }
                         )
@@ -247,6 +253,7 @@ fun SatarkApp(
             }
         }
     }
+}
 
     if (showSos) {
         SosDialog(

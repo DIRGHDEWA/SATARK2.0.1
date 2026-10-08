@@ -42,12 +42,8 @@ class LocalAuthRepository(private val context: Context) : AuthRepository {
     }
 
     override val sessionFlow: Flow<UserSession> = context.authDataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+        .catch {
+            emit(emptyPreferences())
         }
         .map { preferences ->
             val isLoggedIn = preferences[PreferencesKeys.IS_LOGGED_IN] ?: false

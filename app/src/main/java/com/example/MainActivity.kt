@@ -20,10 +20,15 @@ import com.example.ui.theme.MyApplicationTheme
 class MainActivity : ComponentActivity() {
 
   private val viewModel: SatarkViewModel by viewModels()
+  private val authViewModel: com.example.ui.AuthViewModel by viewModels()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    org.maplibre.android.MapLibre.getInstance(this)
+    try {
+      org.maplibre.android.MapLibre.getInstance(this)
+    } catch (_: Throwable) {
+      // Gracefully handle environments or device architectures where MapLibre native libs are unavailable
+    }
     enableEdgeToEdge()
     setContent {
       val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -37,7 +42,7 @@ class MainActivity : ComponentActivity() {
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background
         ) {
-          SatarkApp(viewModel = viewModel)
+          SatarkApp(viewModel = viewModel, authViewModel = authViewModel)
         }
       }
     }

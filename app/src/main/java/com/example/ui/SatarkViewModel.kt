@@ -261,12 +261,16 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun loadLiveCyberThreat() {
         viewModelScope.launch {
-            // Run the live device audit in the background
-            val liveData = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                securityScanner.generateRealTimeThreatReport()
+            try {
+                // Run the live device audit in the background
+                val liveData = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    securityScanner.generateRealTimeThreatReport()
+                }
+                // Expose it to the combine block we created in step 1
+                _liveCyberThreat.value = liveData
+            } catch (_: Throwable) {
+                // Ignore any audit error to ensure smooth app launch
             }
-            // Expose it to the combine block we created in step 1
-            _liveCyberThreat.value = liveData
         }
     }
 

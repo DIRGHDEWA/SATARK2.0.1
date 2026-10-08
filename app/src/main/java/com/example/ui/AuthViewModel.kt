@@ -23,7 +23,7 @@ import java.util.Locale
  * local session persistence via DataStore, and prepared for future
  * Node.js + MongoDB backend endpoints.
  */
-class AuthViewModel(
+class AuthViewModel @JvmOverloads constructor(
     application: Application,
     private val authRepository: AuthRepository = LocalAuthRepository(application)
 ) : AndroidViewModel(application) {

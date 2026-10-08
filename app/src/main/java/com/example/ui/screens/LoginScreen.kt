@@ -234,9 +234,16 @@ fun LoginScreen(
                             ),
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = DeepNavy,
+                                unfocusedTextColor = DeepNavy,
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White,
                                 focusedBorderColor = BrandTeal,
                                 unfocusedBorderColor = CardBorderColor,
                                 focusedLabelColor = BrandTeal,
+                                unfocusedLabelColor = TextSecondary,
+                                focusedPlaceholderColor = TextSecondary,
+                                unfocusedPlaceholderColor = TextSecondary,
                                 cursorColor = BrandTeal
                             ),
                             modifier = Modifier
@@ -294,9 +301,16 @@ fun LoginScreen(
                             ),
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = DeepNavy,
+                                unfocusedTextColor = DeepNavy,
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White,
                                 focusedBorderColor = BrandTeal,
                                 unfocusedBorderColor = CardBorderColor,
                                 focusedLabelColor = BrandTeal,
+                                unfocusedLabelColor = TextSecondary,
+                                focusedPlaceholderColor = TextSecondary,
+                                unfocusedPlaceholderColor = TextSecondary,
                                 cursorColor = BrandTeal
                             ),
                             modifier = Modifier

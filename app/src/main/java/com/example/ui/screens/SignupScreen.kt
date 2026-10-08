@@ -53,6 +53,21 @@ private val LightTeal = Color(0xFFCCFBF1)
 private val CardBorderColor = Color(0xFFE2E8F0)
 private val TextSecondary = Color(0xFF64748B)
 
+@Composable
+private fun authTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = DeepNavy,
+    unfocusedTextColor = DeepNavy,
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White,
+    focusedBorderColor = BrandTeal,
+    unfocusedBorderColor = CardBorderColor,
+    focusedLabelColor = BrandTeal,
+    unfocusedLabelColor = TextSecondary,
+    focusedPlaceholderColor = TextSecondary,
+    unfocusedPlaceholderColor = TextSecondary,
+    cursorColor = BrandTeal
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignupScreen(
@@ -231,12 +246,7 @@ fun SignupScreen(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("full_name_input")
@@ -273,12 +283,7 @@ fun SignupScreen(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("username_input")
@@ -322,12 +327,7 @@ fun SignupScreen(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("email_input")
@@ -364,12 +364,7 @@ fun SignupScreen(
                                 onDone = { focusManager.clearFocus() }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("phone_input")
@@ -418,12 +413,7 @@ fun SignupScreen(
                             },
                             isError = signupState.dobError != null,
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { showDatePicker() }
@@ -494,12 +484,7 @@ fun SignupScreen(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("password_input")
@@ -554,12 +539,7 @@ fun SignupScreen(
                                 }
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandTeal,
-                                unfocusedBorderColor = CardBorderColor,
-                                focusedLabelColor = BrandTeal,
-                                cursorColor = BrandTeal
-                            ),
+                            colors = authTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("confirm_password_input")
