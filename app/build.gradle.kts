@@ -129,6 +129,7 @@ dependencies {
 
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.converter.moshi)
     implementation(libs.firebase.ai)

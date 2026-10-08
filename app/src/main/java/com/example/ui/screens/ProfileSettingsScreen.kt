@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -58,7 +60,7 @@ import java.util.Locale
 
 // --- Internal Navigation Enum ---
 enum class SettingsMenu {
-    MAIN, PROFILE, SOS_HARDWARE, SMS_BROADCAST, CONTACTS,
+    MAIN, PROFILE, ACCOUNT, SOS_HARDWARE, SMS_BROADCAST, CONTACTS,
     BLUFF_CALL, HISTORY, HELPLINES, READINESS, APPEARANCE, ABOUT
 }
 
@@ -67,6 +69,7 @@ enum class SettingsMenu {
 fun ProfileSettingsScreen(
     viewModel: SatarkViewModel,
     onNavigateBack: () -> Unit = {},
+    onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -77,6 +80,7 @@ fun ProfileSettingsScreen(
     val sosSettings by viewModel.sosSettings.collectAsState()
     val sosEvents by viewModel.allSosEvents.collectAsState()
     val userProfile by viewModel.userProfile.collectAsState()
+    val authSession by viewModel.authSession.collectAsState()
     val isTestingShake by viewModel.isTestingShake.collectAsState()
     val testShakeCount by viewModel.testShakeCount.collectAsState()
     val testShakeForce by viewModel.testShakeForce.collectAsState()
@@ -89,6 +93,7 @@ fun ProfileSettingsScreen(
 
     // Dialog States
     var showAddContactDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newPhone by remember { mutableStateOf("") }
     var newRelation by remember { mutableStateOf("Family") }
@@ -204,6 +209,9 @@ fun ProfileSettingsScreen(
 
                     item { Spacer(Modifier.height(8.dp)); SettingsCategoryTitle("App Preferences") }
                     item { SettingsMenuRow("Appearance & Theme", Icons.Default.Palette, LocalSatarkColors.current.primary) { currentMenu = SettingsMenu.APPEARANCE } }
+
+                    item { Spacer(Modifier.height(8.dp)); SettingsCategoryTitle("Account & Authentication") }
+                    item { SettingsMenuRow("Account", Icons.Default.AccountCircle, LocalSatarkColors.current.primary) { currentMenu = SettingsMenu.ACCOUNT } }
 
                     item { Spacer(Modifier.height(8.dp)); SettingsCategoryTitle("About") }
                     item { SettingsMenuRow("About SATARK", Icons.Default.VerifiedUser, LocalSatarkColors.current.success) { currentMenu = SettingsMenu.ABOUT } }
@@ -521,6 +529,93 @@ fun ProfileSettingsScreen(
                         }
                     }
                 }
+
+                if (menu == SettingsMenu.ACCOUNT) {
+                    item {
+                        val sessionUser = authSession?.user
+                        SettingsSectionCard(
+                            title = "Account Details",
+                            subtitle = "Local session managed via Android DataStore",
+                            icon = Icons.Default.AccountCircle,
+                            iconTint = LocalSatarkColors.current.primary,
+                            testTag = "account_details_card"
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DetailRow(label = "Full Name", value = sessionUser?.name?.ifBlank { userProfile.fullName } ?: userProfile.fullName)
+                                DetailRow(label = "Username", value = if (authSession?.username?.isNotBlank() == true) "@${authSession?.username}" else "@active_user")
+                                DetailRow(label = "Email", value = sessionUser?.email?.ifBlank { "user@satark.app" } ?: "user@satark.app")
+                                DetailRow(label = "Phone Number", value = sessionUser?.phoneNumber?.ifBlank { userProfile.phoneNumber } ?: userProfile.phoneNumber)
+                                DetailRow(label = "Date of Birth", value = sessionUser?.dateOfBirth?.ifBlank { "Not set" } ?: "Not set")
+                                if ((sessionUser?.age ?: 0) > 0) {
+                                    DetailRow(label = "Calculated Age", value = "${sessionUser?.age} years")
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = LocalSatarkColors.current.primaryLight,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Shield,
+                                            contentDescription = null,
+                                            tint = LocalSatarkColors.current.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "Session Active (DataStore)",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LocalSatarkColors.current.primaryText
+                                            )
+                                            Text(
+                                                text = "Ready to connect with Node.js + MongoDB backend endpoints.",
+                                                fontSize = 11.sp,
+                                                color = LocalSatarkColors.current.secondaryText
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SettingsSectionCard(
+                            title = "Logout",
+                            subtitle = "Sign out of your local session",
+                            icon = Icons.AutoMirrored.Filled.ExitToApp,
+                            iconTint = LocalSatarkColors.current.danger,
+                            testTag = "logout_card"
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = "Logging out clears your local login session from DataStore and returns you to the Login screen. Your emergency contacts and local safety settings will remain preserved.",
+                                    fontSize = 12.sp,
+                                    color = LocalSatarkColors.current.secondaryText
+                                )
+                                Button(
+                                    onClick = { showLogoutDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.danger),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("logout_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Logout", fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -531,6 +626,61 @@ fun ProfileSettingsScreen(
     if (showClearHistoryDialog) AlertDialog(onDismissRequest = { showClearHistoryDialog = false }, confirmButton = { Button(onClick = { viewModel.clearSosHistory(); showClearHistoryDialog = false }) { Text("Clear") } }, title = { Text("Clear History") }, text = { Text("Are you sure?") })
     contactToDelete?.let { c -> AlertDialog(onDismissRequest = { contactToDelete = null }, confirmButton = { Button(onClick = { viewModel.deleteContact(c); contactToDelete = null }) { Text("Delete") } }, title = { Text("Delete Contact") }, text = { Text("Remove ${c.name}?") }) }
     contactToEdit?.let { c -> AlertDialog(onDismissRequest = { contactToEdit = null }, confirmButton = { Button(onClick = { viewModel.updateEmergencyContact(c.copy(name = editContactName, phone = editContactPhone)); contactToEdit = null }) { Text("Save") } }, title = { Text("Edit Contact") }, text = { Column { OutlinedTextField(value = editContactName, onValueChange = { editContactName = it }, label = { Text("Name") }); OutlinedTextField(value = editContactPhone, onValueChange = { editContactPhone = it }, label = { Text("Phone") }) } }) }
+
+    // Logout Confirmation Dialog
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = null,
+                        tint = LocalSatarkColors.current.danger
+                    )
+                    Text(
+                        text = "Log Out",
+                        fontWeight = FontWeight.Bold,
+                        color = LocalSatarkColors.current.primaryText
+                    )
+                }
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to log out?",
+                    fontSize = 15.sp,
+                    color = LocalSatarkColors.current.secondaryText
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        viewModel.logout {
+                            onLogout()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalSatarkColors.current.danger),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("confirm_logout_button")
+                ) {
+                    Text("Logout", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showLogoutDialog = false },
+                    modifier = Modifier.testTag("cancel_logout_button")
+                ) {
+                    Text("Cancel", color = LocalSatarkColors.current.secondaryText)
+                }
+            }
+        )
+    }
 }
 
 // --- Composable Helpers ---

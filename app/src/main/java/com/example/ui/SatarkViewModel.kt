@@ -109,6 +109,22 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
     val themeRepo = com.example.data.repository.ThemeRepository(application)
     val themeMode: StateFlow<com.example.data.repository.ThemeMode> = themeRepo.themeMode
 
+    // Authentication Session Management (DataStore)
+    val authRepo = com.example.data.repository.LocalAuthRepository(application)
+    val authSession: StateFlow<com.example.data.model.UserSession?> = authRepo.sessionFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            null
+        )
+
+    fun logout(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            authRepo.logout()
+            onComplete()
+        }
+    }
+
     // Real Hardware & Telephony Managers
     val emergencyLocationManager = EmergencyLocationManager(application)
     val emergencySmsManager = EmergencySmsManager(application)
