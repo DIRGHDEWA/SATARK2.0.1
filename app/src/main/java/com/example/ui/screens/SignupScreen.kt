@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.BackendService
+import com.example.data.SessionManager
 import com.example.ui.AuthViewModel
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 private val NavyBackground = Color(0xFFF8FAFC)
@@ -77,6 +82,7 @@ fun SignupScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val signupState by authViewModel.signupState.collectAsState()
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -97,7 +103,7 @@ fun SignupScreen(
             currentMonth,
             currentDay
         ).apply {
-            datePicker.maxDate = System.currentTimeMillis() // Prevents future date selection
+            datePicker.maxDate = System.currentTimeMillis()
             show()
         }
     }
@@ -392,7 +398,7 @@ fun SignupScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = signupState.dobInput,
-                            onValueChange = {}, // Read-only via DatePicker
+                            onValueChange = {},
                             readOnly = true,
                             label = { Text("Date of Birth *") },
                             placeholder = { Text("Select Date of Birth") },
@@ -420,7 +426,6 @@ fun SignupScreen(
                                 .testTag("dob_input")
                         )
 
-                        // Dynamic Age Display
                         if (signupState.ageCalculated != null) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
@@ -558,11 +563,42 @@ fun SignupScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // CREATE ACCOUNT Button
+                    // ==================== CREATE ACCOUNT BUTTON ====================
                     Button(
                         onClick = {
                             focusManager.clearFocus()
-                            authViewModel.signup(onSuccess = onSignupSuccess)
+
+                            val capturedName = signupState.fullNameInput.trim()
+                            val capturedPhone = signupState.phoneInput.trim()
+
+                            android.util.Log.e("SATARK_DEBUG", ">>> CREATE ACCOUNT BUTTON CLICKED <<<")
+                            android.util.Log.e("SATARK_DEBUG", "Form valid: ${signupState.isFormValid}")
+
+                            authViewModel.signup(onSuccess = { username ->
+                                android.util.Log.e("SATARK_DEBUG", ">>> authViewModel.signup SUCCEEDED for $username <<<")
+                                coroutineScope.launch {
+                                    android.util.Log.e("SATARK_DEBUG", ">>> Calling BackendService.registerUser... <<<")
+                                    val registeredId = BackendService.registerUser(
+                                        name = if (capturedName.isNotEmpty()) capturedName else username,
+                                        phone = capturedPhone,
+                                        emergencyContacts = emptyList()
+                                    )
+                                    android.util.Log.e("SATARK_DEBUG", ">>> Backend response ID: $registeredId <<<")
+
+                                    if (registeredId != null) {
+                                        SessionManager.saveUser(
+                                            context = context,
+                                            userId = registeredId,
+                                            name = if (capturedName.isNotEmpty()) capturedName else username,
+                                            phone = capturedPhone
+                                        )
+                                        Toast.makeText(context, "Account synced with SATARK Cloud", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        android.util.Log.e("SATARK_DEBUG", ">>> BackendService returned null! Check network call. <<<")
+                                    }
+                                    onSignupSuccess(username)
+                                }
+                            })
                         },
                         enabled = signupState.isFormValid && !signupState.isLoading,
                         shape = RoundedCornerShape(14.dp),
@@ -597,7 +633,7 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Below Action: Already have an account? Login
+            // ==================== LOGIN NAVIGATION ====================
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

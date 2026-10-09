@@ -12,6 +12,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.BackendService
+import com.example.data.SessionManager
 import com.example.data.ai.AiClassifiedReport
 import com.example.data.ai.GeminiSafetyService
 import com.example.data.local.SatarkDatabase
@@ -30,12 +32,14 @@ import com.example.data.repository.ThreatsRepository
 import com.example.data.repository.UserProfile
 import com.example.data.repository.UserProfileRepository
 import com.example.domain.BluffCallManager
+import com.example.domain.DeviceSecurityScanner
 import com.example.domain.EmergencyLocation
 import com.example.domain.EmergencyLocationManager
 import com.example.domain.EmergencySmsManager
 import com.example.domain.SensorFusionManager
 import com.example.domain.ShakeDetector
 import com.example.domain.SmsDispatchResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,14 +47,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch // or wherever your ViewModel lives
-
-
-import androidx.lifecycle.viewModelScope
-
-import com.example.domain.DeviceSecurityScanner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -202,8 +198,6 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         _inspectedThreat.value = null
     }
 
-
-
     // Hardware Button & Shake Correlation Tracking
     private var lastVolumeUpTimestamp: Long = 0L
     private var volumeUpPressCount: Int = 0
@@ -313,6 +307,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
             inspectThreat(liveThreatData)
         }
     }
+
     /**
      * Handles detected physical shake motion according to configured activationMode.
      */
@@ -347,7 +342,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                     triggerEmergencySos("Shake + ${getButtonDisplayName(settings.hardwareSosButton)} Trigger")
                 } else {
                     // Button not active within window - shake alone does NOT trigger
-                    triggerHapticPulse(60) // subtle feedback acknowledging shake received, awaiting button
+                    triggerHapticPulse(60)
                 }
             }
             "BUTTON_ONLY" -> {
@@ -358,7 +353,6 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Handles hardware Volume Up key events.
-     * Returns true if the key event should be consumed/intercepted, false to allow normal volume handling.
      */
     fun onVolumeUpKeyPressed(): Boolean {
         val settings = sosSettings.value
@@ -384,7 +378,6 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                     triggerEmergencySos("Shake + Volume Up Button Trigger")
                     return true
                 }
-                // When waiting for shake or pressing volume, don't hijack normal volume
                 return false
             }
             "BUTTON_ONLY" -> {
@@ -402,7 +395,6 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                 return false
             }
             "SHAKE_ONLY" -> {
-                // Button does not activate SOS in SHAKE_ONLY mode
                 return false
             }
             else -> return false
@@ -502,6 +494,21 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                 "GPS Locked (${loc.readableCoordinates})"
             } else {
                 "GPS unavailable; regional emergency beacon coordinates used"
+            }
+
+            // Transmit SOS event directly to MongoDB server via BackendService
+            val appCtx = getApplication<Application>()
+            val storedUserId = SessionManager.getUserId(appCtx)
+            if (storedUserId != null) {
+                android.util.Log.e("SATARK_DEBUG", "Dispatching SOS to backend for userId: $storedUserId at ($lat, $lng)")
+                BackendService.triggerSos(
+                    userId = storedUserId,
+                    latitude = lat,
+                    longitude = lng,
+                    batteryLevel = null
+                )
+            } else {
+                android.util.Log.e("SATARK_DEBUG", "No stored userId in SessionManager. SOS recorded locally only.")
             }
 
             // 2. Generate comprehensive emergency message
