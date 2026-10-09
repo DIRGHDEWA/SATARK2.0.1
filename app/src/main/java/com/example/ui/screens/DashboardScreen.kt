@@ -54,6 +54,7 @@ fun DashboardScreen(
     val prefs = remember { context.getSharedPreferences("satark_profile_prefs", Context.MODE_PRIVATE) }
     val profileImageUri by remember { mutableStateOf(prefs.getString("profile_image_uri", null)) }
     val assessment by viewModel.currentAssessment.collectAsState()
+    val isMonitoring by viewModel.sensorFusionManager.isMonitoring.collectAsState()
     val currentRisk by viewModel.currentRiskScore.collectAsState()
     val activeSimulationPreset by viewModel.activeSimulationPreset.collectAsState()
     val safePlaces by viewModel.safePlaces.collectAsState()
@@ -78,8 +79,11 @@ fun DashboardScreen(
         RiskLevel.HIGH_CRITICAL -> LocalSatarkColors.current.danger
     }
 
-    val statusTitle = assessment.primaryHeadline
-    val statusDescription = assessment.statusDescription
+    val riskLevelLabel = when (assessment.riskLevel) {
+        RiskLevel.LOW_SAFE -> "LOW RISK"
+        RiskLevel.MEDIUM_ELEVATED -> "MEDIUM RISK"
+        RiskLevel.HIGH_CRITICAL -> "HIGH RISK"
+    }
 
     LazyColumn(
         modifier = modifier
@@ -181,7 +185,7 @@ fun DashboardScreen(
             }
         }
 
-        // ML score hero
+        // ML score hero - Clean compact design
         item {
             Card(
                 modifier = Modifier.fillMaxWidth().testTag("hero_risk_card"),
@@ -191,6 +195,7 @@ fun DashboardScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.padding(20.dp)) {
+                    // Top row: Short status label and LIVE indicator only when monitoring is active
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -199,37 +204,76 @@ fun DashboardScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(9.dp).clip(CircleShape).background(statusColor))
                             Spacer(Modifier.width(8.dp))
-                            Text(statusTitle, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = statusColor, letterSpacing = 0.6.sp)
+                            Text(
+                                "SAFETY STATUS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor,
+                                letterSpacing = 0.6.sp
+                            )
                         }
-                        Text("LIVE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = LocalSatarkColors.current.tertiaryText)
+                        if (isMonitoring) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = LocalSatarkColors.current.success.copy(alpha = 0.12f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(LocalSatarkColors.current.success))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "LIVE",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = LocalSatarkColors.current.success
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(15.dp))
 
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                    // Main area: Large numerical score, compact risk-level label, and matching icon
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     "${assessment.smoothedScore}",
-                                    fontSize = 56.sp,
-                                    lineHeight = 56.sp,
+                                    fontSize = 54.sp,
+                                    lineHeight = 54.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = LocalSatarkColors.current.primaryText
                                 )
-                                Text(" / 100", fontSize = 16.sp, color = LocalSatarkColors.current.tertiaryText, modifier = Modifier.padding(bottom = 8.dp))
+                                Text(
+                                    " / 100",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LocalSatarkColors.current.tertiaryText,
+                                    modifier = Modifier.padding(bottom = 6.dp)
+                                )
                             }
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                "${assessment.confidence.name} Confidence • Quality ${assessment.confidenceScore}%",
-                                fontSize = 11.sp,
-                                color = LocalSatarkColors.current.tertiaryText
+                                text = riskLevelLabel,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = statusColor,
+                                letterSpacing = 0.5.sp
                             )
                         }
 
                         Box(
                             Modifier
-                                .size(68.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
-                                .background(statusColor.copy(alpha = 0.10f)),
+                                .background(statusColor.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -238,36 +282,25 @@ fun DashboardScreen(
                                     RiskLevel.MEDIUM_ELEVATED -> Icons.Default.Warning
                                     RiskLevel.HIGH_CRITICAL -> Icons.Default.Emergency
                                 },
-                                null,
+                                contentDescription = riskLevelLabel,
                                 tint = statusColor,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(14.dp))
+
+                    // Clean progress indicator
                     LinearProgressIndicator(
                         progress = { assessment.smoothedScore.coerceIn(0, 100) / 100f },
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(50)),
                         color = statusColor,
                         trackColor = LocalSatarkColors.current.background
                     )
-
-                    Spacer(Modifier.height(15.dp))
-                    Text(
-                        if (assessment.topRiskFactors.isNotEmpty()) {
-                            "Signal: ${assessment.topRiskFactors.first().factorName}"
-                        } else {
-                            "Signal: ${assessment.protectiveFactors.firstOrNull()?.factorName ?: "Normal Safe Baseline"}"
-                        },
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = LocalSatarkColors.current.primaryText
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(statusDescription, fontSize = 11.sp, lineHeight = 17.sp, color = LocalSatarkColors.current.tertiaryText)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Recommended: ${assessment.recommendedAction}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = statusColor)
                 }
             }
         }

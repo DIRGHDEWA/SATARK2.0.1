@@ -39,6 +39,8 @@ import com.example.domain.EmergencySmsManager
 import com.example.domain.SensorFusionManager
 import com.example.domain.ShakeDetector
 import com.example.domain.SmsDispatchResult
+import com.example.domain.RecipientSmsStatus
+import com.example.domain.RecipientDeliveryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,9 +51,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 data class EmergencyDispatchState(
     val isDispatching: Boolean = false,
+    val sosEventId: String = "",
     val location: EmergencyLocation? = null,
     val isLocationAcquired: Boolean = false,
     val locationStatusText: String = "Acquiring live GPS coordinates...",
@@ -63,7 +67,8 @@ data class EmergencyDispatchState(
     val isAutoSmsCompleted: Boolean = false,
     val recipientsSummary: String = "",
     val directSmsSuccess: Boolean = false,
-    val fallbackIntent: Intent? = null
+    val fallbackIntent: Intent? = null,
+    val recipientStatuses: List<RecipientSmsStatus> = emptyList()
 )
 
 data class ChatMessage(
@@ -467,6 +472,8 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         isSosDispatchInProgress = true
         lastSosExecutionTimestamp = now
 
+        val sosEventId = "SOS-${UUID.randomUUID().toString().take(8).uppercase()}"
+
         _isCountingDown.value = false
         _showSosDialog.value = true
         triggerHapticPulse(600)
@@ -477,8 +484,9 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
         _emergencyDispatchState.value = EmergencyDispatchState(
             isDispatching = true,
-            locationStatusText = "Acquiring high-accuracy GPS coordinates...",
-            smsStatusText = if (currentSettings.autoSmsBroadcast) "Preparing emergency SMS payload..." else "Automated SMS disabled in Settings",
+            sosEventId = sosEventId,
+            locationStatusText = "Acquiring live GPS coordinates...",
+            smsStatusText = if (currentSettings.autoSmsBroadcast) "Preparing emergency SMS payload..." else "Automated Emergency SMS: OFF",
             activationMethod = activationMethod,
             timestamp = now
         )
@@ -486,20 +494,20 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             // 1. Immediately collect user's current location with high accuracy & fallbacks
             val loc = emergencyLocationManager.getCurrentLocation()
-            val lat = loc?.latitude ?: 28.6139
-            val lng = loc?.longitude ?: 77.2090
-            val mapsUrl = loc?.mapsUrl ?: "https://maps.google.com/?q=28.613900,77.209000"
+            val lat = loc?.latitude
+            val lng = loc?.longitude
+            val mapsUrl = loc?.mapsUrl ?: ""
 
             val locStatus = if (loc != null) {
-                "GPS Locked (${loc.readableCoordinates})"
+                "GPS Attached (${loc.readableCoordinates})"
             } else {
-                "GPS unavailable; regional emergency beacon coordinates used"
+                "Location unavailable"
             }
 
             // Transmit SOS event directly to MongoDB server via BackendService
             val appCtx = getApplication<Application>()
             val storedUserId = SessionManager.getUserId(appCtx)
-            if (storedUserId != null) {
+            if (storedUserId != null && lat != null && lng != null) {
                 android.util.Log.e("SATARK_DEBUG", "Dispatching SOS to backend for userId: $storedUserId at ($lat, $lng)")
                 BackendService.triggerSos(
                     userId = storedUserId,
@@ -508,7 +516,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                     batteryLevel = null
                 )
             } else {
-                android.util.Log.e("SATARK_DEBUG", "No stored userId in SessionManager. SOS recorded locally only.")
+                android.util.Log.e("SATARK_DEBUG", "SOS recorded locally.")
             }
 
             // 2. Generate comprehensive emergency message
@@ -516,16 +524,17 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                 location = loc,
                 userProfile = currentProfile,
                 includeLocationLink = currentSettings.autoShareLocation,
-                includeMedicalInfo = currentSettings.includeMedicalInfo,
+                includeMedicalInfo = false,
                 includeUserName = true,
                 isTestDrill = false
             )
 
             var finalSmsResult: SmsDispatchResult? = null
-            var smsStatus = "Automated SMS Broadcast Disabled"
+            var smsStatus = "Automated SMS: Disabled"
             var directSuccess = false
             var fallbackIntent: Intent? = null
             var recipientsNames = ""
+            var recipientStatuses: List<RecipientSmsStatus> = emptyList()
 
             // 3. Automatically dispatch emergency SMS if enabled
             if (currentSettings.autoSmsBroadcast) {
@@ -535,19 +544,27 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                     smsStatus = "No emergency contacts configured to receive SMS."
                 } else {
                     recipientsNames = targetContacts.joinToString(", ") { it.name }
-                    val result = emergencySmsManager.sendEmergencySms(targetContacts, emergencyMessage, mapsUrl)
+                    val result = emergencySmsManager.sendEmergencySms(
+                        contacts = targetContacts,
+                        messageText = emergencyMessage,
+                        mapsUrl = mapsUrl,
+                        sosEventId = sosEventId
+                    )
                     finalSmsResult = result
 
                     when (result) {
                         is SmsDispatchResult.Success -> {
                             directSuccess = true
-                            smsStatus = "Emergency SMS sent directly via cellular network to $recipientsNames (${result.recipientCount} contacts)."
+                            recipientStatuses = result.recipientStatuses
+                            smsStatus = "Emergency SMS sent to contacts (${result.recipientCount} sent)."
                         }
                         is SmsDispatchResult.FallbackIntent -> {
                             fallbackIntent = result.intent
-                            smsStatus = "Direct SMS permission restricted by Android OS. System SMS composer ready for 1-tap dispatch to $recipientsNames (0 typing needed)."
+                            recipientStatuses = result.recipientStatuses
+                            smsStatus = "Direct SMS permission unavailable. System SMS composer ready."
                         }
                         is SmsDispatchResult.Failure -> {
+                            recipientStatuses = result.recipientStatuses
                             smsStatus = "SMS dispatch failed: ${result.errorMessage}"
                         }
                         is SmsDispatchResult.NoContacts -> {
@@ -559,6 +576,7 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
 
             _emergencyDispatchState.value = EmergencyDispatchState(
                 isDispatching = false,
+                sosEventId = sosEventId,
                 location = loc,
                 isLocationAcquired = loc != null,
                 locationStatusText = locStatus,
@@ -570,13 +588,14 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
                 isAutoSmsCompleted = true,
                 recipientsSummary = recipientsNames,
                 directSmsSuccess = directSuccess,
-                fallbackIntent = fallbackIntent
+                fallbackIntent = fallbackIntent,
+                recipientStatuses = recipientStatuses
             )
 
             // 4. Log real dispatched SOS event to database
             val deliveryNote = when {
                 directSuccess -> "Automated direct SMS sent to $recipientsNames."
-                fallbackIntent != null -> "SMS Fallback composer prepared for $recipientsNames (Permission/OS restricted)."
+                fallbackIntent != null -> "SMS Fallback composer prepared for $recipientsNames."
                 currentContacts.isEmpty() -> "No emergency contacts configured."
                 else -> "SOS beacon dispatched without automated SMS."
             }
@@ -584,8 +603,8 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
             repository.addSosEvent(
                 SosEvent(
                     activationMethod = activationMethod,
-                    latitude = lat,
-                    longitude = lng,
+                    latitude = lat ?: 28.6139,
+                    longitude = lng ?: 77.2090,
                     mapsUrl = mapsUrl,
                     deliveryStatus = if (directSuccess) "Direct SMS Dispatched" else "Emergency Beacon Active",
                     contactsNotifiedCount = if (directSuccess) currentContacts.size else 0,
@@ -595,6 +614,51 @@ class SatarkViewModel(application: Application) : AndroidViewModel(application) 
             )
 
             isSosDispatchInProgress = false
+        }
+    }
+
+    /**
+     * Retries SMS sending specifically for failed or fallback recipients without resending
+     * to recipients whose sends already succeeded.
+     */
+    fun retryFailedSmsRecipients() {
+        val currentState = _emergencyDispatchState.value ?: return
+        val failedStatuses = currentState.recipientStatuses.filter {
+            it.state == RecipientDeliveryState.FAILED || it.state == RecipientDeliveryState.FALLBACK_READY
+        }
+        if (failedStatuses.isEmpty()) return
+
+        val retryContacts = failedStatuses.map { it.contact }
+        viewModelScope.launch {
+            val result = emergencySmsManager.sendEmergencySms(
+                contacts = retryContacts,
+                messageText = currentState.messageSent,
+                mapsUrl = currentState.location?.mapsUrl ?: "",
+                sosEventId = currentState.sosEventId
+            )
+
+            val updatedStatuses = currentState.recipientStatuses.map { existing ->
+                val retried = when (result) {
+                    is SmsDispatchResult.Success -> result.recipientStatuses.firstOrNull { it.contact.id == existing.contact.id }
+                    is SmsDispatchResult.FallbackIntent -> result.recipientStatuses.firstOrNull { it.contact.id == existing.contact.id }
+                    is SmsDispatchResult.Failure -> result.recipientStatuses.firstOrNull { it.contact.id == existing.contact.id }
+                    else -> null
+                }
+                retried ?: existing
+            }
+
+            val anySuccess = updatedStatuses.any { it.state == RecipientDeliveryState.SENT }
+            val newFallbackIntent = when (result) {
+                is SmsDispatchResult.FallbackIntent -> result.intent
+                else -> currentState.fallbackIntent
+            }
+
+            _emergencyDispatchState.value = currentState.copy(
+                recipientStatuses = updatedStatuses,
+                directSmsSuccess = anySuccess,
+                fallbackIntent = newFallbackIntent,
+                smsStatusText = "Retry complete: ${updatedStatuses.count { it.state == RecipientDeliveryState.SENT }} sent."
+            )
         }
     }
 

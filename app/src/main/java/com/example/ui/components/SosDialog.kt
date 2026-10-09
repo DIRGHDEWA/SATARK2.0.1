@@ -38,6 +38,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.EmergencyContact
 import com.example.domain.SmsDispatchResult
+import com.example.domain.RecipientSmsStatus
+import com.example.domain.RecipientDeliveryState
 import com.example.ui.SatarkViewModel
 
 
@@ -234,6 +236,107 @@ fun SosDialog(
                             fontWeight = FontWeight.SemiBold,
                             color = LocalSatarkColors.current.primaryText
                         )
+
+                        // Concise Per-Recipient Status List
+                        if (!dispatchState?.recipientStatuses.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = LocalSatarkColors.current.border)
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "RECIPIENT BROADCAST STATUS",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LocalSatarkColors.current.tertiaryText,
+                                letterSpacing = 0.5.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                dispatchState?.recipientStatuses?.forEach { recipient ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(LocalSatarkColors.current.background, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${recipient.contact.name} (${recipient.contact.relationship})",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                color = LocalSatarkColors.current.primaryText
+                                            )
+                                            Text(
+                                                text = recipient.formattedPhone,
+                                                fontSize = 10.sp,
+                                                color = LocalSatarkColors.current.tertiaryText
+                                            )
+                                        }
+
+                                        val statusLabel = when (recipient.state) {
+                                            RecipientDeliveryState.SENT -> "Sent"
+                                            RecipientDeliveryState.FAILED -> "Failed"
+                                            RecipientDeliveryState.FALLBACK_READY -> "Composer Ready"
+                                            RecipientDeliveryState.INVALID_NUMBER -> "Invalid"
+                                        }
+                                        val statusColor = when (recipient.state) {
+                                            RecipientDeliveryState.SENT -> LocalSatarkColors.current.success
+                                            RecipientDeliveryState.FAILED -> LocalSatarkColors.current.danger
+                                            RecipientDeliveryState.FALLBACK_READY -> LocalSatarkColors.current.warning
+                                            RecipientDeliveryState.INVALID_NUMBER -> LocalSatarkColors.current.danger
+                                        }
+
+                                        Surface(
+                                            color = statusColor.copy(alpha = 0.12f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = statusLabel,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = statusColor,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Retry Option for Failed Recipients only
+                            val hasFailedRecipients = dispatchState?.recipientStatuses?.any {
+                                it.state == RecipientDeliveryState.FAILED || it.state == RecipientDeliveryState.FALLBACK_READY
+                            } == true
+
+                            if (hasFailedRecipients) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = { viewModel.retryFailedSmsRecipients() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(38.dp)
+                                        .testTag("retry_failed_recipients_button"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, LocalSatarkColors.current.warning)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = "Retry Failed",
+                                        tint = LocalSatarkColors.current.warning,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        "Retry Failed Recipients (${dispatchState?.recipientStatuses?.count { it.state == RecipientDeliveryState.FAILED || it.state == RecipientDeliveryState.FALLBACK_READY }})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = LocalSatarkColors.current.warning
+                                    )
+                                }
+                            }
+                        }
 
                         // 1-Tap Fallback Action Button when OS requires user confirmation
                         dispatchState?.fallbackIntent?.let { intent ->

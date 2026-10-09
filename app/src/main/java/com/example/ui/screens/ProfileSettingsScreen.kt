@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.EmergencyContact
+import com.example.domain.SmsDispatchResult
 import com.example.ui.SatarkViewModel
 import com.example.ui.components.SatarkCenteredHeader
 import com.example.ui.components.TestShakeDialog
@@ -86,8 +87,24 @@ fun ProfileSettingsScreen(
     val testShakeForce by viewModel.testShakeForce.collectAsState()
 
     // Permissions & Hardware
-    val hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    val hasSmsPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+    var hasLocationPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+    }
+    var hasSmsPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasSmsPermission = isGranted
+        if (isGranted) {
+            viewModel.updateSosSettings { it.copy(autoSmsBroadcast = true) }
+        } else {
+            viewModel.updateSosSettings { it.copy(autoSmsBroadcast = false) }
+        }
+    }
+
     val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
     val hasAccelerometer = remember { sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null }
 
@@ -198,7 +215,7 @@ fun ProfileSettingsScreen(
 
                     item { SettingsCategoryTitle("Safety & Emergency") }
                     item { SettingsMenuRow("SOS Hardware & Gestures", Icons.Default.Emergency, LocalSatarkColors.current.danger) { currentMenu = SettingsMenu.SOS_HARDWARE } }
-                    item { SettingsMenuRow("Emergency SMS Broadcast", Icons.AutoMirrored.Filled.Message, LocalSatarkColors.current.primary) { currentMenu = SettingsMenu.SMS_BROADCAST } }
+                    item { SettingsMenuRow("Emergency Communication", Icons.AutoMirrored.Filled.Message, LocalSatarkColors.current.primary) { currentMenu = SettingsMenu.SMS_BROADCAST } }
                     item { SettingsMenuRow("Emergency Contacts (${contacts.size})", Icons.Default.People, LocalSatarkColors.current.success) { currentMenu = SettingsMenu.CONTACTS } }
                     item { SettingsMenuRow("Bluff Call Disengage", Icons.Default.RingVolume, LocalSatarkColors.current.primary) { currentMenu = SettingsMenu.BLUFF_CALL } }
                     item { SettingsMenuRow("Emergency Event Log", Icons.Default.History, LocalSatarkColors.current.primaryText) { currentMenu = SettingsMenu.HISTORY } }
@@ -361,29 +378,238 @@ fun ProfileSettingsScreen(
 
                 if (menu == SettingsMenu.SMS_BROADCAST) {
                     item {
-                        SettingsSectionCard(title = "Emergency SMS Broadcast", subtitle = "Automated high-priority alerts", icon = Icons.AutoMirrored.Filled.Message, iconTint = LocalSatarkColors.current.primary, testTag = "sms_card") {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) { Text("Automated SMS Broadcast on SOS", fontWeight = FontWeight.Bold, fontSize = 13.sp); Text("Sends alert SMS to guardians automatically", fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText) }
-                                Switch(checked = sosSettings.autoSmsBroadcast, onCheckedChange = { isChecked -> viewModel.updateSosSettings { it.copy(autoSmsBroadcast = isChecked) } })
-                            }
-                            Spacer(modifier = Modifier.height(12.dp)); HorizontalDivider(color = LocalSatarkColors.current.border); Spacer(modifier = Modifier.height(12.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) { Text("Embed Live GPS Link", fontWeight = FontWeight.Bold, fontSize = 13.sp); Text("Includes Google Maps URL", fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText) }
-                                Switch(checked = sosSettings.autoShareLocation, onCheckedChange = { isChecked -> viewModel.updateSosSettings { it.copy(autoShareLocation = isChecked) } })
-                            }
-                            Spacer(modifier = Modifier.height(12.dp)); HorizontalDivider(color = LocalSatarkColors.current.border); Spacer(modifier = Modifier.height(12.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) { Text("Include Medical Info", fontWeight = FontWeight.Bold, fontSize = 13.sp); Text("Appends blood group and notes", fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText) }
-                                Switch(checked = sosSettings.includeMedicalInfo, onCheckedChange = { isChecked -> viewModel.updateSosSettings { it.copy(includeMedicalInfo = isChecked) } })
+                        SettingsSectionCard(
+                            title = "Emergency Communication",
+                            subtitle = "Automatic SMS broadcasting upon SOS activation",
+                            icon = Icons.AutoMirrored.Filled.Message,
+                            iconTint = LocalSatarkColors.current.primary,
+                            testTag = "emergency_communication_card"
+                        ) {
+                            // 1. Automatic Emergency SMS ON/OFF Switch
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Automatic Emergency SMS", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(
+                                        if (sosSettings.autoSmsBroadcast) "Broadcasts emergency SMS automatically" else "Disabled — manual SOS workflow preserved",
+                                        fontSize = 11.sp,
+                                        color = LocalSatarkColors.current.tertiaryText
+                                    )
+                                }
+                                Switch(
+                                    checked = sosSettings.autoSmsBroadcast,
+                                    onCheckedChange = { isChecked ->
+                                        if (isChecked) {
+                                            if (!hasSmsPermission) {
+                                                smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
+                                            } else {
+                                                viewModel.updateSosSettings { it.copy(autoSmsBroadcast = true) }
+                                            }
+                                        } else {
+                                            viewModel.updateSosSettings { it.copy(autoSmsBroadcast = false) }
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("auto_emergency_sms_switch")
+                                )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Surface(shape = RoundedCornerShape(12.dp), color = LocalSatarkColors.current.background, border = BorderStroke(1.dp, LocalSatarkColors.current.border), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text("Live SMS Payload Preview", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(text = "EMERGENCY ALERT: ${userProfile.fullName} triggered SOS! Urgent assistance required.\n" + (if (sosSettings.autoShareLocation) "Live Location: https://maps.google.com/?q=28.6139,77.2090\n" else "") + (if (sosSettings.includeMedicalInfo) "Blood Group: ${userProfile.bloodGroup}.\n" else "") + "Sent via SATARK", fontSize = 11.sp)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            // Mandatory explanation text
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = LocalSatarkColors.current.primary.copy(alpha = 0.08f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "When enabled, SATARK automatically sends an emergency SMS to your selected contacts when you trigger SOS.",
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    color = LocalSatarkColors.current.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(color = LocalSatarkColors.current.border)
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // 2. Include Live Location ON/OFF switch
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Include Live Location", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Attaches valid Google Maps URL when GPS coordinates are available", fontSize = 11.sp, color = LocalSatarkColors.current.tertiaryText)
                                 }
+                                Switch(
+                                    checked = sosSettings.autoShareLocation,
+                                    onCheckedChange = { isChecked ->
+                                        viewModel.updateSosSettings { it.copy(autoShareLocation = isChecked) }
+                                    },
+                                    modifier = Modifier.testTag("include_live_location_switch")
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(color = LocalSatarkColors.current.border)
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // 3. Emergency Contacts Selection
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Emergency Contacts (${contacts.count { it.notifyOnSos }}/${contacts.size} Selected)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                TextButton(
+                                    onClick = { currentMenu = SettingsMenu.CONTACTS },
+                                    modifier = Modifier.testTag("manage_contacts_button")
+                                ) {
+                                    Text("Manage All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            if (contacts.isEmpty()) {
+                                Text(
+                                    "No emergency contacts registered. Please add contacts to receive emergency broadcasts.",
+                                    fontSize = 11.sp,
+                                    color = LocalSatarkColors.current.warning,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    contacts.forEach { contact ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = LocalSatarkColors.current.background,
+                                            border = BorderStroke(1.dp, if (contact.notifyOnSos) LocalSatarkColors.current.primary.copy(alpha = 0.5f) else LocalSatarkColors.current.border),
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                viewModel.updateEmergencyContact(contact.copy(notifyOnSos = !contact.notifyOnSos))
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(contact.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                        if (contact.isPrimary) {
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text("[Primary]", fontSize = 10.sp, color = LocalSatarkColors.current.success, fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                    Text("${contact.relationship} • ${contact.phone}", fontSize = 10.sp, color = LocalSatarkColors.current.tertiaryText)
+                                                }
+                                                Checkbox(
+                                                    checked = contact.notifyOnSos,
+                                                    onCheckedChange = { checked ->
+                                                        viewModel.updateEmergencyContact(contact.copy(notifyOnSos = checked))
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(color = LocalSatarkColors.current.border)
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // 4. SMS Message Preview
+                            Text("SMS Message Preview", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = LocalSatarkColors.current.background,
+                                border = BorderStroke(1.dp, LocalSatarkColors.current.border),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                val previewMsg = remember(sosSettings.autoShareLocation) {
+                                    "EMERGENCY ALERT — SATARK\n\n" +
+                                    "I may need urgent assistance. Please contact me immediately.\n\n" +
+                                    (if (sosSettings.autoShareLocation) "My current location: https://maps.google.com/?q=28.6139,77.2090\n\n" else "My current location: Location unavailable\n\n") +
+                                    "Time: 09 Oct 2026, 06:30:00 PM\n\n" +
+                                    "This message was automatically generated by SATARK."
+                                }
+                                Text(
+                                    text = previewMsg,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    color = LocalSatarkColors.current.primaryText,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // 5. Test SMS (Clearly marked as a test)
+                            var testSmsNotice by remember { mutableStateOf<String?>(null) }
+                            var isSendingTestSms by remember { mutableStateOf(false) }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val targetContacts = contacts.filter { it.notifyOnSos }.ifEmpty { contacts }
+                                    if (targetContacts.isEmpty()) {
+                                        testSmsNotice = "Please add and select at least 1 contact before testing."
+                                    } else {
+                                        isSendingTestSms = true
+                                        val testMessage = viewModel.emergencySmsManager.buildEmergencySmsMessage(
+                                            location = null,
+                                            userProfile = userProfile,
+                                            includeLocationLink = sosSettings.autoShareLocation,
+                                            isTestDrill = true
+                                        )
+                                        val result = viewModel.emergencySmsManager.sendEmergencySms(
+                                            contacts = targetContacts,
+                                            messageText = testMessage,
+                                            sosEventId = "TEST-DRILL"
+                                        )
+                                        isSendingTestSms = false
+                                        testSmsNotice = when (result) {
+                                            is SmsDispatchResult.Success -> "Test SMS successfully sent to ${result.recipientCount} contact(s)."
+                                            is SmsDispatchResult.FallbackIntent -> "Direct SMS permission restricted. System SMS composer opened."
+                                            is SmsDispatchResult.Failure -> "Test SMS failed: ${result.errorMessage}"
+                                            is SmsDispatchResult.NoContacts -> result.reason
+                                        }
+                                        if (result is SmsDispatchResult.FallbackIntent) {
+                                            try { context.startActivity(result.intent) } catch (e: Exception) {}
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("send_test_sms_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, LocalSatarkColors.current.primary)
+                            ) {
+                                Icon(Icons.Default.Science, contentDescription = null, tint = LocalSatarkColors.current.primary, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "Send Test SMS (Marked as Drill)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LocalSatarkColors.current.primary
+                                )
+                            }
+
+                            testSmsNotice?.let { notice ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = notice,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (notice.contains("successfully")) LocalSatarkColors.current.success else LocalSatarkColors.current.warning
+                                )
                             }
                         }
                     }
