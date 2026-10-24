@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -9,8 +10,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -19,7 +24,10 @@ data class RouteResult(
     val distanceMeters: Double,
     val durationSeconds: Double,
     val points: List<Pair<Double, Double>>,
-    val isNavigable: Boolean
+    val isNavigable: Boolean,
+    val travelMode: String = "foot",
+    val isRoadRoute: Boolean = true,
+    val failureReason: String? = null
 )
 
 object RoutingService {
@@ -28,8 +36,6 @@ object RoutingService {
 
     /**
      * Calculates straight-line (Haversine) distance in meters between two coordinates.
-     * Used ONLY for initial candidate pruning/filtering (e.g. eliminating places > 5km away),
-     * NEVER as the final selection decision.
      */
     fun calculateStraightLineDistanceMeters(
         lat1: Double,
@@ -48,8 +54,52 @@ object RoutingService {
     }
 
     /**
-     * Fetches detailed route information (distance in meters, duration in seconds, and geometry coordinates)
-     * from OSRM for the specified travel mode (defaults to "foot" as per SATARK safety walking spec).
+     * Formats distance into meters or kilometers appropriately.
+     */
+    fun formatDistance(distanceMeters: Double): String {
+        if (distanceMeters <= 0 || distanceMeters == Double.MAX_VALUE) return ""
+        return if (distanceMeters >= 1000) {
+            String.format(Locale.US, "%.1f km", distanceMeters / 1000.0)
+        } else {
+            "${distanceMeters.roundToInt()} m"
+        }
+    }
+
+    /**
+     * Formats travel duration into minutes or hours & minutes.
+     */
+    fun formatDuration(durationSeconds: Double): String {
+        if (durationSeconds <= 0 || durationSeconds == Double.MAX_VALUE) return ""
+        val totalMinutes = (durationSeconds / 60.0).roundToInt().coerceAtLeast(1)
+        return if (totalMinutes < 60) {
+            "$totalMinutes min"
+        } else {
+            val hours = totalMinutes / 60
+            val mins = totalMinutes % 60
+            if (mins > 0) "${hours} hr ${mins} min" else "${hours} hr"
+        }
+    }
+
+    /**
+     * Computes the arrival clock time using device locale and local time zone.
+     * E.g. "ETA 1:45 PM"
+     */
+    fun formatArrivalTime(durationSeconds: Double, context: Context? = null): String {
+        if (durationSeconds <= 0 || durationSeconds == Double.MAX_VALUE) return "ETA unavailable"
+        val arrivalMillis = System.currentTimeMillis() + (durationSeconds * 1000).toLong()
+
+        val timeString = if (context != null) {
+            val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+            timeFormat.format(Date(arrivalMillis))
+        } else {
+            val sdf = SimpleDateFormat("h:mm a", Locale.getDefault())
+            sdf.format(Date(arrivalMillis))
+        }
+        return "ETA $timeString"
+    }
+
+    /**
+     * Fetches real road-network route from OSRM for walking ("foot") or driving ("driving").
      */
     suspend fun getRouteDetails(
         startLat: Double,
@@ -57,37 +107,44 @@ object RoutingService {
         destPlace: NearbyPlace,
         mode: String = "foot"
     ): RouteResult = withContext(Dispatchers.IO) {
+        val osrmMode = if (mode.equals("driving", ignoreCase = true) || mode.equals("car", ignoreCase = true)) {
+            "driving"
+        } else {
+            "foot"
+        }
+
+        val destLat = destPlace.latitude
+        val destLng = destPlace.longitude
+
+        val straightDist = calculateStraightLineDistanceMeters(startLat, startLng, destLat, destLng)
+
         try {
-            val destLat = destPlace.latitude
-            val destLng = destPlace.longitude
-            // Must be HTTPS to comply with Android Network Security Policy
-            val urlString = "https://router.project-osrm.org/route/v1/$mode/$startLng,$startLat;$destLng,$destLat?overview=full&geometries=geojson"
-            Log.d(TAG, "Fetching route for candidate ${destPlace.name}: $urlString")
+            val urlString = "https://router.project-osrm.org/route/v1/$osrmMode/$startLng,$startLat;$destLng,$destLat?overview=full&geometries=geojson"
+            Log.d(TAG, "Requesting OSRM road route: mode=$osrmMode dest=${destPlace.name}")
 
             val connection = URL(urlString).openConnection() as HttpURLConnection
             connection.requestMethod = "GET"
-            connection.connectTimeout = 5000
-            connection.readTimeout = 7000
-            connection.setRequestProperty("User-Agent", "SATARK-Android-App")
+            connection.connectTimeout = 6000
+            connection.readTimeout = 8000
+            connection.setRequestProperty("User-Agent", "SatarkSafetyApp/1.0 (Android; Route Engine)")
 
             val responseCode = connection.responseCode
             if (responseCode !in 200..299) {
-                Log.e(TAG, "OSRM Error Code $responseCode for ${destPlace.name}")
-                return@withContext RouteResult(destPlace, Double.MAX_VALUE, Double.MAX_VALUE, emptyList(), false)
+                Log.w(TAG, "OSRM returned HTTP $responseCode for ${destPlace.name}")
+                return@withContext buildFallbackRoute(destPlace, straightDist, osrmMode, "OSRM HTTP $responseCode")
             }
 
             val response = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(response)
             val code = json.optString("code")
             if (code != "Ok") {
-                Log.w(TAG, "OSRM route not found code: $code for ${destPlace.name}")
-                return@withContext RouteResult(destPlace, Double.MAX_VALUE, Double.MAX_VALUE, emptyList(), false)
+                Log.w(TAG, "OSRM code was not Ok: $code")
+                return@withContext buildFallbackRoute(destPlace, straightDist, osrmMode, "Route not found ($code)")
             }
 
             val routes = json.optJSONArray("routes")
             if (routes == null || routes.length() == 0) {
-                Log.w(TAG, "No route geometry found by OSRM for ${destPlace.name}")
-                return@withContext RouteResult(destPlace, Double.MAX_VALUE, Double.MAX_VALUE, emptyList(), false)
+                return@withContext buildFallbackRoute(destPlace, straightDist, osrmMode, "No routes returned")
             }
 
             val bestRoute = routes.getJSONObject(0)
@@ -103,28 +160,57 @@ object RoutingService {
                     val coord = coordinates.getJSONArray(i)
                     val lng = coord.getDouble(0)
                     val lat = coord.getDouble(1)
-                    // Store as Pair(latitude, longitude)
                     points.add(Pair(lat, lng))
                 }
             }
 
             val isValid = points.isNotEmpty() && distanceMeters < Double.MAX_VALUE
-            Log.d(TAG, "Candidate ${destPlace.name}: Road distance=${distanceMeters}m, Time=${durationSeconds}s, Points=${points.size}")
-            RouteResult(
-                destination = destPlace,
-                distanceMeters = distanceMeters,
-                durationSeconds = durationSeconds,
-                points = points,
-                isNavigable = isValid
-            )
+            if (isValid) {
+                RouteResult(
+                    destination = destPlace,
+                    distanceMeters = distanceMeters,
+                    durationSeconds = durationSeconds,
+                    points = points,
+                    isNavigable = true,
+                    travelMode = osrmMode,
+                    isRoadRoute = true
+                )
+            } else {
+                buildFallbackRoute(destPlace, straightDist, osrmMode, "Invalid road points")
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "Routing Exception for ${destPlace.name}: ${e.message}", e)
-            RouteResult(destPlace, Double.MAX_VALUE, Double.MAX_VALUE, emptyList(), false)
+            Log.e(TAG, "Routing exception for ${destPlace.name}: ${e.message}")
+            buildFallbackRoute(destPlace, straightDist, osrmMode, e.message)
         }
     }
 
+    private fun buildFallbackRoute(
+        destPlace: NearbyPlace,
+        straightDist: Double,
+        mode: String,
+        reason: String?
+    ): RouteResult {
+        // Walking avg speed ~ 1.3 m/s (~4.7 km/h), driving ~ 8.0 m/s in city (~29 km/h)
+        val estimatedDuration = if (mode == "driving") {
+            (straightDist * 1.3) / 8.0
+        } else {
+            (straightDist * 1.25) / 1.3
+        }
+
+        return RouteResult(
+            destination = destPlace,
+            distanceMeters = straightDist,
+            durationSeconds = estimatedDuration,
+            points = emptyList(), // Never draw a fake polyline!
+            isNavigable = false,
+            travelMode = mode,
+            isRoadRoute = false,
+            failureReason = reason
+        )
+    }
+
     /**
-     * Backward-compatible helper returning just coordinates
+     * Backward-compatible helper returning coordinates.
      */
     suspend fun getRouteCoordinates(
         startLat: Double,
@@ -137,58 +223,52 @@ object RoutingService {
     }
 
     /**
-     * Evaluates actual navigable routes for multiple nearby safe places and selects the
-     * one with the shortest PRACTICAL road/path distance.
-     *
-     * Selection Criteria:
-     * 1. Filters candidate places to remove duplicates and unreasonably distant points (> 6km initial prune).
-     * 2. Takes top candidate places (up to maxCandidates, e.g. 5-7) to optimize network calls.
-     * 3. Concurrently queries the routing engine for each candidate.
-     * 4. Discards unnavigable destinations (no route found / unreachable).
-     * 5. Primary sort: Shortest actual navigable route distance (meters).
-     * 6. Secondary sort: Estimated travel time (seconds) if distance is nearly identical (within 20m).
+     * Evaluates actual navigable road routes for nearby candidate places
+     * and selects the one with the shortest reachable road distance & travel time.
      */
     suspend fun findOptimalSafePlaceRoute(
         startLat: Double,
         startLng: Double,
         candidates: List<NearbyPlace>,
-        maxCandidatesToEvaluate: Int = 6,
+        maxCandidatesToEvaluate: Int = 5,
         travelMode: String = "foot"
     ): RouteResult? = coroutineScope {
         if (candidates.isEmpty()) return@coroutineScope null
 
-        // 1. Deduplicate by unique coordinate signature (within ~5 meters)
+        // 1. Deduplicate candidates by location (< 20m)
         val deduplicated = mutableListOf<NearbyPlace>()
         for (place in candidates) {
-            val isDuplicate = deduplicated.any { existing ->
+            val duplicate = deduplicated.any { existing ->
                 calculateStraightLineDistanceMeters(
                     place.latitude, place.longitude,
                     existing.latitude, existing.longitude
-                ) < 5.0
+                ) < 20.0
             }
-            if (!isDuplicate) {
+            if (!duplicate) {
                 deduplicated.add(place)
             }
         }
 
-        // 2. Initial filter: Only consider candidates within a reasonable walking/reachability radius (e.g. 5km)
-        // Straight line distance is ONLY used here as a candidate pruning optimization
-        val validPruned = deduplicated
+        // 2. Sort by straight line distance first to select top candidate evaluation pool
+        val sortedCandidates = deduplicated
             .map { place ->
-                val straightLineDist = calculateStraightLineDistanceMeters(startLat, startLng, place.latitude, place.longitude)
-                Pair(place, straightLineDist)
+                val dist = calculateStraightLineDistanceMeters(startLat, startLng, place.latitude, place.longitude)
+                Pair(place.copy(straightLineDistanceMeters = dist), dist)
             }
-            .filter { it.second <= 5000.0 }
+            .filter { it.second <= 6000.0 } // Within 6 km reachable corridor
             .sortedBy { it.second }
             .take(maxCandidatesToEvaluate)
             .map { it.first }
 
-        if (validPruned.isEmpty()) {
-            return@coroutineScope null
+        if (sortedCandidates.isEmpty()) {
+            val closest = deduplicated.minByOrNull {
+                calculateStraightLineDistanceMeters(startLat, startLng, it.latitude, it.longitude)
+            } ?: return@coroutineScope null
+            return@coroutineScope getRouteDetails(startLat, startLng, closest, travelMode)
         }
 
-        // 3. Compute actual navigable routes in parallel for all candidate safe places
-        val deferredRoutes = validPruned.map { candidate ->
+        // 3. Concurrently calculate real road routes for the top candidates
+        val deferredRoutes = sortedCandidates.map { candidate ->
             async {
                 getRouteDetails(startLat, startLng, candidate, travelMode)
             }
@@ -197,25 +277,24 @@ object RoutingService {
         val evaluatedRoutes = deferredRoutes.awaitAll()
 
         // 4. Select the optimal safe place:
-        // Must be navigable, with shortest route distance, tie-breaker: travel duration
-        selectBestRoute(evaluatedRoutes)
+        // Prioritizes true road-navigable routes with shortest road distance.
+        selectBestRoute(evaluatedRoutes) ?: evaluatedRoutes.firstOrNull()
     }
 
     /**
-     * Pure comparison logic to facilitate unit testing:
-     * - Filters out unnavigable routes.
-     * - Selects the route with the shortest actual distance.
-     * - Uses estimated travel duration as secondary criterion if distances are within 20m.
+     * Compares evaluated routes:
+     * - Filters for navigable routes.
+     * - Selects route with minimum road distance.
+     * - Breaks ties (within 30m) using travel time.
      */
     fun selectBestRoute(routes: List<RouteResult>): RouteResult? {
-        val validRoutes = routes.filter { it.isNavigable && it.points.isNotEmpty() && it.distanceMeters < 9999999.0 }
+        val validRoutes = routes.filter { it.isNavigable && it.points.isNotEmpty() && it.distanceMeters < Double.MAX_VALUE }
         if (validRoutes.isEmpty()) return null
 
         return validRoutes.minWithOrNull(
             Comparator { r1, r2 ->
                 val distDiff = r1.distanceMeters - r2.distanceMeters
-                // If route distances are nearly identical (within 20 meters), break tie using travel time
-                if (Math.abs(distDiff) < 20.0) {
+                if (Math.abs(distDiff) < 30.0) {
                     r1.durationSeconds.compareTo(r2.durationSeconds)
                 } else {
                     distDiff.compareTo(0.0)
