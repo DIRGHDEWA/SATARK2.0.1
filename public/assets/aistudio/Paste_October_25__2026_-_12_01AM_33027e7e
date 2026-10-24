@@ -1,0 +1,829 @@
+# SATARK Android App — SOS Countdown UI Redesign and Map Fragment UI Overhaul
+
+## 1. Project Context
+
+I am developing **SATARK**, an AI-powered personal safety Android application. I want to redesign two existing parts of my application using the two reference images attached to this prompt:
+
+1. **SOS Countdown Card / Screen** — redesign it to match Reference Image 1.
+2. **Map Fragment / Map Screen** — redesign the entire screen to match Reference Image 2.
+
+You must work on my **existing Android project**, not create a separate demo application or an unrelated sample screen.
+
+First, inspect the existing project structure, identify the relevant screens, fragments, composables, ViewModels, navigation routes, theme files, map implementation, and SOS countdown logic. Determine whether each screen uses Jetpack Compose, XML layouts, or a combination, and follow the architecture already used in the project.
+
+The goal is to achieve a polished, production-quality UI that closely follows the uploaded reference images while preserving all existing working functionality.
+
+## 2. Important Implementation Rules
+
+- Do not rebuild the entire application from scratch.
+- Do not replace existing business logic with hardcoded demo behavior.
+- Do not remove existing features, navigation, permissions, API integrations, or backend connections.
+- Do not introduce duplicate SOS systems, duplicate ViewModels, or unnecessary dependencies.
+- Reuse existing components, state management, repositories, services, and navigation wherever possible.
+- Inspect the existing implementation before deciding which files to modify.
+- Implement actual working UI components, not just a static image, mockup, or design description.
+- Do not hardcode fake GPS coordinates, nearby places, distances, hospital names, contact details, or successful API responses.
+- Preserve existing authentication and backend integrations, including the current Node.js, Express, and MongoDB integration.
+- Follow the existing project language and architecture. If the application uses Kotlin and Jetpack Compose, continue using Kotlin and Jetpack Compose.
+- Use Material 3 components where appropriate, customized to match the reference design.
+- Maintain readable, modular, maintainable code and proper error handling.
+- Do not mark a feature as complete if its actual operation has not been implemented or verified.
+
+# PART A — REDESIGN THE SOS COUNTDOWN SCREEN
+
+## 3. Reference Image 1: Desired Visual Design
+
+Use the first uploaded image as the primary visual reference.
+
+The screen has a dark, cinematic, emergency-focused appearance. It uses a nearly black navy background, red emergency accents, glowing borders, a prominent circular countdown timer, progress indicators, and large emergency action buttons.
+
+Reproduce the visual hierarchy, proportions, spacing, typography, colors, and overall appearance as closely as reasonably possible on different Android screen sizes.
+
+### A. Background and overall layout
+
+Create a full-screen dark navy background.
+
+Suggested colors:
+- Main background: #04111D or #061321
+- Secondary surface: #081A28
+- Emergency red: #FF304F
+- Dark red: #8D182C
+- Primary text: #F5F7FA
+- Secondary text: #93A1B2
+- Progress track: #354252
+- Accent cyan: #35DDF5
+
+Use subtle red ambient glow effects around the countdown ring and emergency controls. Avoid excessive gradients, decorative animations, or bright elements that reduce readability.
+
+Respect Android system bars, display cutouts, edge-to-edge layouts, and device insets.
+
+### B. SATARK branding header
+
+At the top of the screen, show the existing SATARK logo and brand name.
+
+The header should include:
+- Existing SATARK logo.
+- SATARK brand text with white and cyan emphasis.
+- Small green protection-status indicator.
+- Text reading "PROTECTION ACTIVE".
+
+Reuse the application's existing logo asset if available. Do not create a different logo or replace the original brand identity.
+
+Keep the header centered and visually balanced, as in the reference.
+
+### C. Emergency SOS status badge
+
+Below the branding header, create a pill-shaped emergency badge.
+
+It should contain:
+- A red emergency siren icon.
+- The label "EMERGENCY SOS".
+- A dark red translucent background.
+- A thin red border.
+- A subtle red glow.
+
+Use an appropriate Material icon or an existing project icon.
+
+### D. Main heading and subtitle
+
+Display the heading:
+
+"Sending SOS Alert"
+
+Use large, bold, white typography, centered horizontally.
+
+Below it, display:
+
+"In-app dashboard SOS"
+
+Use smaller, muted gray text.
+
+If the application supports multiple SOS trigger sources, preserve the actual trigger context instead of always displaying the same hardcoded subtitle. Otherwise, retain the reference text.
+
+### E. Large circular countdown timer
+
+This is the most important visual component of the screen.
+
+Create a large circular countdown centered horizontally in the upper-middle portion of the screen.
+
+The ring should include:
+- A thin circular dark-red outer border.
+- A prominent red progress arc.
+- A subtle red glow around the ring.
+- A large white countdown number in the center.
+- The label "SECONDS" underneath the number.
+- Small visual markers at the ends of the progress arc, similar to the reference.
+
+The countdown must be driven by the existing SOS countdown state.
+
+For example, if the configured countdown starts at 5 seconds, show the actual remaining value and update it in real time. Do not hardcode the displayed number to 4.
+
+The progress arc must reflect the actual remaining time, decreasing smoothly as the countdown approaches zero.
+
+Implementation requirements:
+- Use a custom Jetpack Compose Canvas or an appropriate circular progress component.
+- Use a monotonic countdown mechanism or the project's existing timer implementation.
+- Keep countdown state outside the drawing code.
+- Cancel timers and coroutine jobs when the screen or lifecycle ends, according to the existing SOS design.
+- Avoid creating multiple countdown jobs during recomposition.
+- Prevent duplicate SOS dispatches.
+- Ensure the countdown reaches zero only once.
+- Ensure the existing SOS execution logic is triggered at the correct time.
+- Preserve the existing behavior when the user cancels the alert.
+- Make the countdown accessible to screen readers.
+
+If the current application uses a different countdown duration, retain the configured duration rather than replacing it with an arbitrary value.
+
+### F. Live location progress card
+
+Below the circular timer, add a compact, horizontally aligned status card.
+
+It should contain:
+- A cyan location-pin icon inside a circular dark-cyan icon container.
+- The label "Sharing live location".
+- A segmented red progress indicator with a dark inactive segment.
+- A circular loading or status indicator aligned to the right.
+
+Use a rounded, dark navy surface with a subtle border.
+
+Connect this card to the real location-sharing state.
+
+Its status must distinguish between relevant states, such as:
+- Location permission required.
+- Location acquisition in progress.
+- Location acquired.
+- Location sharing active.
+- Location acquisition or sharing failed.
+
+Do not show a completed state until the underlying operation succeeds.
+
+If the current implementation sends a location only once instead of continuously sharing it, use wording that accurately reflects the actual behavior.
+
+### G. Emergency contacts progress card
+
+Below the location card, add a second status card matching its dimensions and visual styling.
+
+It should contain:
+- A cyan group/contacts icon.
+- The label "Alerting emergency contacts".
+- A segmented progress indicator.
+- A circular loading or status indicator on the right.
+
+Connect it to the existing emergency notification workflow.
+
+Requirements:
+- Preserve the current selected emergency contacts.
+- Preserve the actual SMS or notification implementation.
+- Respect SMS permissions and Android restrictions.
+- Display progress based on real sending operations and delivery information available to the application.
+- Distinguish between queued, sending, sent, failed, and unknown delivery states where applicable.
+- Never claim that an SMS was delivered when only a send request was initiated.
+- Prevent repeated notifications caused by recomposition or repeated countdown callbacks.
+
+If sending occurs only after the countdown expires, the UI must represent the actual sequence accurately.
+
+### H. Primary button: I'm safe / cancel alert
+
+Add a large white button beneath the status cards.
+
+Button label:
+
+"✕  I'M SAFE · CANCEL ALERT"
+
+Design:
+- White background.
+- Red text and icon.
+- Bold uppercase label.
+- Rounded corners.
+- Full-width layout with appropriate side margins.
+- A subtle pressed-state animation.
+
+Behavior:
+- Stop the pending countdown.
+- Cancel the pending SOS operation when cancellation is still possible.
+- Stop any pending automatic dispatch.
+- Reset the countdown state appropriately.
+- Return to the correct application state or screen.
+- Handle an SOS that has already been dispatched without falsely implying that sent messages have been recalled.
+
+If the SOS has already been sent, use a confirmation flow or appropriate state transition based on the current business logic. Do not silently imply that the alert was withdrawn from emergency contacts.
+
+### I. Secondary button: Send SOS now
+
+Below the white cancellation button, add a second large button with a dark background and a red outline.
+
+Button label:
+
+"SEND SOS NOW"
+
+Include a red paper-plane or send icon on the left.
+
+Design:
+- Transparent or dark navy fill.
+- Thin red border.
+- Red text and icon.
+- Rounded corners.
+- Clear pressed, disabled, and loading states.
+
+Behavior:
+- Immediately trigger the existing SOS workflow without waiting for the countdown.
+- Use the same dispatch logic as the normal countdown completion.
+- Avoid duplicating the SOS implementation.
+- Prevent duplicate SOS messages if the user taps repeatedly.
+- Respect the existing permissions, contact configuration, and location requirements.
+- Clearly handle errors if the SOS cannot be sent.
+
+If the existing application uses a different but equivalent immediate-dispatch action, preserve that implementation while matching the reference appearance.
+
+### J. Responsive layout and animations
+
+Make the screen usable on small and large Android devices.
+
+- Use responsive dimensions instead of fixed pixel coordinates.
+- Prefer `dp` for layout dimensions and `sp` for text.
+- Ensure both action buttons remain accessible without clipping.
+- Use scrolling only if needed on small screens.
+- Animate the countdown progress smoothly.
+- Keep visual effects lightweight and battery-conscious.
+- Respect reduced-motion and accessibility requirements where applicable.
+
+The finished screen should look like the uploaded reference while retaining the real countdown, location, contact-notification, cancellation, and immediate-send behavior.
+
+# PART B — REDESIGN THE MAP FRAGMENT
+
+## 4. Reference Image 2: Desired Visual Design
+
+Use the second uploaded image as the main design reference.
+
+Redesign the entire existing Map Fragment to resemble a modern, premium personal-safety map.
+
+The screen should contain:
+1. A compact SATARK top header.
+2. An SOS shortcut and notification button.
+3. A nearby-place search bar.
+4. A live safe-map and active-tracking banner.
+5. Horizontal category filters.
+6. A full-screen interactive map.
+7. Nearby place markers and a selected-place information card.
+8. Map navigation, zoom, and location controls.
+9. A bottom navigation bar consistent with SATARK's existing navigation.
+
+The map should occupy most of the screen. Overlay cards should remain readable without hiding too much of the map.
+
+## 5. Visual theme and colors
+
+Use the same dark navy, cyan, blue, and teal visual language as the SOS screen.
+
+Suggested colors:
+- Main dark surface: #061421
+- Elevated surface: #0B2030
+- Secondary surface: #102B3E
+- Primary blue: #168CFF
+- Cyan: #38DDF5
+- Teal: #00D6A0
+- Main text: #F5F7FA
+- Secondary text: #A9BAC9
+- Emergency red: #FF304F
+- Map overlay border: #20394B
+
+Use semi-transparent dark cards over the map where appropriate. Maintain sufficient contrast for outdoor use.
+
+Do not place a single opaque dark background over the entire map. The map must remain visible behind the interface elements.
+
+## 6. Top branding and SOS header
+
+Create a compact header at the top.
+
+On the left:
+- SATARK shield logo.
+- SATARK brand name.
+- Small tagline: "You Are Safer With Awareness".
+
+On the right:
+- A prominent red SOS button with a siren icon.
+- A circular notification bell button.
+- An unread indicator only when supported by the real notification state.
+
+Use rounded corners, subtle borders, and a dark translucent background.
+
+Behavior:
+- Tapping SOS must invoke the application's existing SOS entry point.
+- Tapping the notification bell must open the existing notification screen or destination.
+- Do not add duplicate navigation destinations if these already exist.
+
+## 7. Nearby-place search bar
+
+Directly below the header, add a wide rounded search bar.
+
+Placeholder:
+
+"Search nearby places..."
+
+Include:
+- Search icon on the left.
+- Optional microphone icon on the right only if voice search is actually supported.
+
+Functionality:
+- Allow users to search for hospitals, police stations, pharmacies, safe places, public locations, ATMs, cafes, malls, transport, and other supported nearby destinations.
+- Connect the search bar to the existing search implementation.
+- Support keyboard submission and clear-text behavior.
+- Update map markers and results when a search is performed.
+- Show loading, empty-result, permission-denied, network-error, and retry states.
+- Debounce text-based requests where appropriate.
+- Do not display fake results when no real results are available.
+
+If voice search is not implemented, omit the microphone icon instead of presenting a nonfunctional control.
+
+## 8. Live Safe Map / Active Tracking banner
+
+Below the search bar, add a compact status banner.
+
+Left side:
+- A circular green target/crosshair icon.
+
+Center:
+- Heading: "Live Safe Map · Active Tracking"
+- Supporting line showing the actual selected destination and route information when available.
+
+Example visual text:
+
+"Optimal Route: [Destination] · [Distance]"
+
+Right side:
+- A blue rounded "Navigate" button with a directional arrow.
+
+Requirements:
+- Derive active tracking status from the real location and tracking implementation.
+- Do not claim live tracking is active if the app has not obtained permission or started tracking.
+- Calculate distance from valid location data and a real destination.
+- Show a suitable placeholder when no destination is selected.
+- Tapping Navigate should open or initiate the existing route/navigation flow.
+- Display errors or request the appropriate permissions if navigation cannot start.
+
+Do not hardcode the hospital name, route distance, or estimated walking time shown in the reference image.
+
+## 9. Horizontal nearby-place category filters
+
+Implement a horizontally scrollable set of category chips beneath the status banner.
+
+The first row should contain:
+- All
+- Hospitals
+- Police & CISF
+- Malls
+- Safe Spots
+
+The second row should contain:
+- Pharmacies
+- Public Places
+- Transport
+- ATM
+- Cafes
+
+Use suitable icons for each category.
+
+Visual requirements:
+- Rounded rectangular chips.
+- Dark translucent backgrounds for inactive categories.
+- Bright blue or cyan background/border for the selected category.
+- White labels and readable icons.
+- Subtle pressed-state feedback.
+- Consistent padding, icon alignment, and spacing.
+
+Behavior:
+- The "All" filter shows all supported nearby categories.
+- Selecting another category updates the displayed places and map markers.
+- Only one category should be selected at a time unless the existing implementation explicitly supports multi-selection.
+- Preserve any existing category filtering or repository logic.
+- Use horizontal scrolling rather than shrinking the chips until labels become unreadable.
+
+If a category is not supported by the current backend or map data provider, do not fabricate its results. Implement it only when an appropriate source exists or show a clear empty state.
+
+## 10. Full-screen interactive map
+
+The map is the central element of this redesign.
+
+Use the existing map SDK and implementation wherever possible. Inspect the project first to determine whether it currently uses Google Maps, Mapbox, OpenStreetMap, or another provider.
+
+Do not replace a functioning map provider merely to imitate the screenshot.
+
+### A. Map appearance
+
+The map should occupy the majority of the screen, with the header, search, status banner, category filters, selected-place card, and bottom navigation layered over it.
+
+Aim for:
+- Detailed streets and intersections.
+- Clear road hierarchy.
+- Visible green spaces and relevant landmarks when supported by the map style.
+- A blue/cyan route line.
+- A prominent current-location indicator.
+- Distinct nearby-place markers.
+- Readable map labels.
+- Dark overlay cards that remain visually separate from the underlying map.
+
+Use a suitable map style if the existing provider supports it. Preserve the provider's licensing and attribution requirements.
+
+Do not attempt to reproduce the screenshot's geographic map with a static background image. The map must remain interactive.
+
+### B. Current-location marker
+
+Display the user's actual current location using the map provider's location layer or a custom marker.
+
+If appropriate, use a blue location dot with a subtle circular accuracy indicator.
+
+Requirements:
+- Request location permissions through the application's existing permission flow.
+- Support approximate and precise location permissions where applicable.
+- Handle location services being disabled.
+- Display loading and permission-denied states.
+- Never substitute an invented coordinate for the user's actual location.
+- Do not expose a user's location to the backend or other users unless required by the application's existing functionality and permitted by the user.
+
+### C. Nearby-place markers
+
+Display real nearby places as distinct map markers.
+
+Use category-specific icons and colors:
+- Hospitals: red medical cross.
+- Police and CISF: blue shield or police icon.
+- Safe spots and parks: green tree or shield.
+- Pharmacies: green medical/pill icon.
+- Malls and shopping: purple shopping-cart icon.
+- Cafes and restaurants: orange food icon.
+- Transport: blue transit icon.
+- ATMs: purple or blue ATM icon.
+- Public places: cyan people or landmark icon.
+
+Use existing icon assets where available. Otherwise, use suitable vector icons or custom map marker assets.
+
+Markers should have enough visual distinction to be recognized quickly.
+
+Requirements:
+- Populate markers from real data returned by the existing API, map provider, or place-search service.
+- Preserve the source's actual place identifiers, names, coordinates, and categories.
+- Avoid adding dozens of overlapping labels.
+- Use marker clustering if the map contains many nearby locations and the SDK supports it.
+- Keep marker interactions responsive.
+
+### D. Selected place interaction
+
+When a user taps a marker:
+- Highlight the selected marker.
+- Update the selected-place information card.
+- Center or adjust the map camera appropriately.
+- Display the actual place name, distance, and available metadata.
+- Show a route preview if supported.
+- Provide the available actions, such as Navigate or Call, only when valid data exists.
+
+When a different marker is selected, update the information card without navigating away from the map.
+
+When the user closes the information card, clear the selection and restore the appropriate map viewport.
+
+## 11. Selected-place bottom information card
+
+Reproduce the prominent bottom information card from Reference Image 2.
+
+Place it above the bottom navigation, with suitable spacing and rounded corners.
+
+The card should contain:
+
+**Left section**
+- A thumbnail of the selected place, if a real image is available.
+- Rounded image corners.
+
+**Center section**
+- Actual place name.
+- Actual distance from the user's current location.
+- Estimated travel time only when it can be calculated or retrieved reliably.
+- A green "Safe Place" badge only if the place's safe-place status is supported by trustworthy application data.
+- Available opening hours.
+- Phone number if available.
+
+**Right section**
+- Close button in the upper-right corner.
+- Prominent blue "Navigate" button.
+
+Behavior:
+- Update the card whenever the selected marker changes.
+- Calculate distance using the current location and actual place coordinates.
+- Show "Distance unavailable" or an equivalent state if the location cannot be determined.
+- Do not hardcode "Open 24/7", safety status, phone numbers, or walking times.
+- If a place has no image, use a consistent category placeholder.
+- If the user has not selected a place, display a useful nearby-places preview or hide the card according to the existing UX design.
+
+The card must not obscure the main map interactions or overlap the bottom navigation.
+
+## 12. Map controls
+
+Add floating controls on the right side of the map, styled like the reference.
+
+Include:
+
+1. **Recenter / current location:** Recenter the map on the user's current location.
+2. **Zoom in:** Increase the map zoom level.
+3. **Zoom out:** Decrease the map zoom level.
+4. **Map layers:** Open the existing layer-selection UI or switch between supported map types.
+
+Use rounded dark surfaces, white or cyan icons, subtle borders, and adequate touch targets.
+
+Each control must perform its actual function. Do not display decorative buttons with no behavior.
+
+Keep these controls away from the selected-place card, category chips, and device navigation areas.
+
+## 13. Compass
+
+Add a small compass control near the upper-right portion of the map if the current map SDK supports it or if a suitable custom compass can be implemented reliably.
+
+Requirements:
+- Reflect the actual map orientation.
+- Allow the user to restore north-up orientation if supported.
+- Avoid displaying an inaccurate static compass that suggests the map is aligned differently from reality.
+
+If the SDK already provides a compass, reuse or customize it rather than implementing a competing control.
+
+## 14. Street View / place preview
+
+The reference image includes a small Street View preview card.
+
+Inspect whether the existing map provider supports Street View or an equivalent street-level preview.
+
+If supported:
+- Show a compact preview thumbnail.
+- Open the real street-level view when tapped.
+
+If unavailable:
+- Do not simulate Street View using a random street photograph.
+- Either omit the feature or replace it with a real selected-place preview supported by the current provider.
+
+## 15. Bottom navigation bar
+
+Retain SATARK's existing bottom navigation destinations and navigation state.
+
+The reference design includes:
+- Safety Hub
+- Map
+- A prominent central SATARK action/logo
+- Reports
+- AI Assistant
+
+Use the actual routes and labels already defined by the application. If the existing project has additional destinations or different route names, preserve the established navigation structure rather than breaking it to match the reference literally.
+
+Visual design:
+- Dark navy rounded navigation surface.
+- Subtle border and elevation.
+- Cyan/blue selected-state highlight.
+- White or muted inactive icons.
+- Clear selected indicator.
+- A prominent central action/logo only if it maps to an actual existing destination or action.
+
+The Map tab must appear selected while the user is on the Map Fragment.
+
+Preserve back-stack behavior, saved navigation state, and existing navigation arguments.
+
+## 16. Map screen layout and layering
+
+Ensure the screen adapts to different device dimensions.
+
+Recommended layout order from top to bottom:
+
+1. SATARK header.
+2. Search bar.
+3. Live Safe Map status banner.
+4. Horizontally scrollable category filters.
+5. Interactive map occupying the remaining space.
+6. Optional selected-place information card overlay.
+7. Bottom navigation bar.
+
+The map should extend behind appropriate translucent overlays, but important buttons and text must remain readable.
+
+Requirements:
+- Respect status and navigation bar insets.
+- Support gesture navigation.
+- Avoid overlapping interactive elements.
+- Prevent the category filters from consuming excessive vertical space.
+- Keep the selected-place card above the bottom navigation.
+- Support smaller screens and larger font settings.
+- Use lazy or efficient UI rendering where appropriate.
+- Avoid recomposition that unnecessarily recreates the map.
+- Preserve map camera position when switching tabs where feasible.
+
+## 17. Real map data, APIs, and location handling
+
+Before implementing data functionality, inspect the current application and identify the actual sources of:
+- Current location.
+- Nearby places.
+- Category filtering.
+- Selected-place details.
+- Route calculation.
+- Estimated travel time.
+- Place photos.
+- Safe-place classification.
+- Tracking status.
+
+Reuse existing API endpoints and repositories where available.
+
+If the backend does not currently provide a particular field, do not silently invent it. Implement a proper fallback, leave the field unavailable, or identify the missing backend requirement.
+
+Use coroutines and lifecycle-aware state collection consistently with the existing architecture.
+
+Handle:
+- Loading states.
+- Empty search results.
+- Permission denial.
+- Location services disabled.
+- Network errors.
+- API failures.
+- Missing place metadata.
+- Route calculation failures.
+- Stale location information.
+
+The screen must remain usable when some services are temporarily unavailable.
+
+## 18. SOS integration from the map
+
+The SOS button in the Map Fragment must use the existing SOS workflow.
+
+Verify the integration with:
+- The SOS countdown screen.
+- Immediate SOS dispatch.
+- Existing emergency contacts.
+- Location acquisition and sharing.
+- Existing notification or SMS functionality.
+- Cancellation behavior.
+- Duplicate-dispatch protection.
+
+Do not create a second SOS implementation specifically for the map screen.
+
+If a user initiates an SOS from the map, navigate to the appropriate existing SOS screen or invoke the established workflow according to the current application design.
+
+Preserve all existing permissions, safety checks, and failure handling.
+
+# PART C — TECHNICAL IMPLEMENTATION
+
+## 19. Architecture and code quality
+
+Inspect the current implementation before modifying it.
+
+Identify the exact files responsible for:
+- SOS countdown UI.
+- SOS countdown state and timer.
+- SOS dispatch and cancellation.
+- Location and emergency contact status.
+- Map Fragment or Map Composable.
+- Map ViewModel and repository.
+- Nearby-place API calls.
+- Route and selected-place state.
+- Bottom navigation.
+- App theme, icons, and reusable UI components.
+
+Keep UI rendering separate from business logic.
+
+If the project uses MVVM, continue using its established ViewModel and repository structure. Avoid moving application logic directly into Composable functions.
+
+Represent important UI states explicitly where practical. For example:
+
+SOS:
+- Idle
+- Counting down
+- Cancelling
+- Dispatching
+- Sent
+- Failed
+
+Map:
+- Loading
+- Ready
+- Location unavailable
+- Permission required
+- Searching
+- No results
+- Error
+
+Adapt these states to the existing architecture rather than introducing redundant state models unnecessarily.
+
+Use lifecycle-aware state collection, stable keys, and appropriate coroutine cancellation.
+
+## 20. Jetpack Compose requirements
+
+If the application uses Jetpack Compose:
+
+- Use reusable Composable functions for cards, buttons, badges, category chips, and map overlays.
+- Use `Canvas` or a suitable custom drawing implementation for the SOS countdown ring.
+- Use `Modifier` correctly for padding, sizing, clipping, backgrounds, borders, and click behavior.
+- Avoid unnecessary fixed heights and widths.
+- Avoid creating timers or launching side effects directly during normal recomposition.
+- Use `LaunchedEffect`, lifecycle-aware collection, or the existing ViewModel timer implementation appropriately.
+- Keep long-running operations out of the UI thread.
+- Use appropriate semantics and content descriptions.
+- Avoid nesting multiple scrollable containers without a clear need.
+- Use `WindowInsets` and system bar handling consistently with the application.
+- Preserve the existing navigation and Material theme.
+
+If the project uses XML layouts or traditional Fragments instead, adapt the same visual and behavioral requirements to the existing technology instead of migrating the application without justification.
+
+## 21. Performance and accessibility
+
+Both screens must remain responsive.
+
+- Avoid heavy blur effects and continuously running decorative animations.
+- Avoid unnecessarily frequent location requests.
+- Avoid repeatedly reloading the map during recomposition.
+- Use efficient image loading for place thumbnails.
+- Provide loading indicators and meaningful error messages.
+- Maintain readable contrast.
+- Provide content descriptions for meaningful icons.
+- Make touch targets comfortably usable.
+- Support TalkBack and font scaling.
+- Do not communicate important status solely through color.
+- Respect Android lifecycle and permission requirements.
+
+## 22. Dependencies and configuration
+
+Before adding dependencies:
+1. Inspect the existing Gradle files.
+2. Check which map SDK, image-loading library, navigation framework, and Material components are already installed.
+3. Reuse the existing dependencies where possible.
+4. Add a new dependency only when a real requirement cannot be met by the current implementation.
+5. Explain any required API keys, permissions, manifest changes, or backend configuration.
+
+Do not expose API keys, credentials, or secrets in source code.
+
+Do not modify unrelated Gradle configuration or upgrade major dependency versions unnecessarily.
+
+# PART D — TESTING AND ACCEPTANCE CRITERIA
+
+## 23. SOS screen acceptance criteria
+
+The redesign is complete only when:
+
+- The screen closely resembles Reference Image 1.
+- SATARK branding and protection status are visible.
+- The countdown number updates from the real timer state.
+- The circular progress arc matches the remaining countdown time.
+- Location status reflects actual location operations.
+- Emergency contact status reflects actual notification operations.
+- Cancel Alert stops a pending countdown correctly.
+- Send SOS Now triggers the existing immediate SOS workflow.
+- Duplicate SOS dispatches are prevented.
+- Errors and permission failures are handled clearly.
+- No fake success indicators are displayed.
+- The screen adapts to different screen sizes.
+
+## 24. Map screen acceptance criteria
+
+The redesign is complete only when:
+
+- The overall layout closely resembles Reference Image 2.
+- The top header, SOS shortcut, and notification button work.
+- The search bar is connected to actual search functionality.
+- Category chips update the actual results.
+- The map remains interactive.
+- The current-location marker uses actual location data.
+- Nearby-place markers use real results.
+- Tapping a marker updates the selected-place card.
+- The distance and route are calculated from valid data.
+- Navigate initiates the existing navigation or route workflow.
+- Recenter and zoom controls work.
+- Map layers work when supported.
+- The bottom navigation preserves the application's existing destinations.
+- Location permission denial and API errors are handled.
+- The screen remains usable on small devices.
+- No fake locations, place data, or route results are presented as real.
+
+## 25. Testing procedure
+
+After implementation:
+
+1. Build the application using the existing Gradle configuration.
+2. Fix compilation errors introduced by the changes.
+3. Resolve missing imports, incorrect Compose APIs, dependency conflicts, and manifest issues.
+4. Run available unit tests and relevant UI tests.
+5. Test the SOS countdown, cancellation, immediate dispatch, and duplicate prevention.
+6. Test the map with location permission granted and denied.
+7. Test search and category filtering with real or properly configured API data.
+8. Test marker selection, selected-place details, recenter, zoom, and navigation.
+9. Check portrait layouts on smaller and larger Android devices.
+10. Inspect logcat for crashes, coroutine leaks, permission errors, and repeated network requests.
+
+If an API key, external service, device capability, or backend endpoint is unavailable, document the limitation instead of claiming the corresponding feature was tested successfully.
+
+# PART E — EXPECTED DELIVERABLES
+
+After completing the work, provide:
+
+1. A concise summary of the changes made.
+2. A list of all modified and newly created files.
+3. A description of the SOS countdown implementation and how it connects to the existing SOS workflow.
+4. A description of the redesigned map screen and how its controls connect to real functionality.
+5. A list of any new dependencies, permissions, or configuration changes.
+6. The build and test results, including any unresolved errors.
+7. A list of features that still require API keys, backend changes, or device-level verification.
+8. Screenshots of the completed SOS countdown screen and Map Fragment, if the environment supports running the application and capturing screenshots.
+
+## Final instruction
+
+Treat the two uploaded images as **visual design references**, not as images to place directly inside the application.
+
+Implement both screens in the existing SATARK project. Preserve working features and real business logic. Prioritize visual accuracy, usability, reliable SOS behavior, and a functional interactive map.
+
+Do not stop after providing suggestions or sample code. Inspect the project, make the required code changes, build the application, fix the issues introduced by the changes, and report honestly what was completed and verified.

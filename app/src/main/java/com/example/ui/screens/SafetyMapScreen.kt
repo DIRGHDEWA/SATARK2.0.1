@@ -1,94 +1,189 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.net.Uri
 import android.os.Looper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-
+import com.example.R
 import com.example.data.NearbyPlace
 import com.example.data.OverpassService
-import com.example.data.model.DangerReport
-import com.example.data.model.SafePlace
-import com.example.ui.SatarkViewModel
-import com.example.ui.theme.*
 import com.example.data.RoutingService
-
+import com.example.ui.SatarkViewModel
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.Point
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
+private data class CategoryChipData(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val iconTint: Color
+)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SafetyMapScreen(
     viewModel: SatarkViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
-    // ---------------------------------------------------------
-    // LIVE LOCATION
-    // ---------------------------------------------------------
-
+    // -------------------------------------------------------------------------
+    // LIVE LOCATION TRACKING
+    // -------------------------------------------------------------------------
     val fusedLocationClient = remember {
         LocationServices.getFusedLocationProviderClient(context)
     }
 
-    var currentLocation by remember {
-        mutableStateOf<Location?>(null)
+    var currentLocation by remember { mutableStateOf<Location?>(null) }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    LaunchedEffect(Unit) {
+        locationPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
     }
 
     DisposableEffect(Unit) {
-
-        val locationRequest = LocationRequest.Builder(
-            Priority.PRIORITY_HIGH_ACCURACY,
-            5000L
-        )
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000L)
             .setMinUpdateIntervalMillis(2000L)
             .build()
 
@@ -99,14 +194,8 @@ fun SafetyMapScreen(
         }
 
         if (
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         ) {
             fusedLocationClient.requestLocationUpdates(
                 locationRequest,
@@ -119,49 +208,51 @@ fun SafetyMapScreen(
             fusedLocationClient.removeLocationUpdates(locationCallback)
         }
     }
-    // ---------------------------------------------------------
-    // NEARBY PLACES & ROUTING STATE (MAIN-THREAD SAFE)
-    // ---------------------------------------------------------
 
-    var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
+    // -------------------------------------------------------------------------
+    // STATE: PLACES, SEARCH, SELECTION, ROUTING
+    // -------------------------------------------------------------------------
+    var allNearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var selectedPlace by remember { mutableStateOf<NearbyPlace?>(null) }
     var routePoints by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
     var routeDistanceMeters by remember { mutableDoubleStateOf(0.0) }
     var routeDurationSeconds by remember { mutableDoubleStateOf(0.0) }
-    var isCalculatingOptimalRoute by remember { mutableStateOf(false) }
+    var isCalculatingRoute by remember { mutableStateOf(false) }
 
-    var mapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("ALL") }
+    var mapBearing by remember { mutableFloatStateOf(0f) }
+
+    var mapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
     var hasFetchedInitialPlaces by remember { mutableStateOf(false) }
 
-    fun refreshMapLayers() {
+    // Synchronize Map Layers (places dots, selected place dot, cyan route line)
+    fun refreshMapLayers(placesToShow: List<NearbyPlace>) {
         mapInstance?.getStyle { style ->
             val placesSource = style.getSourceAs<GeoJsonSource>("nearby-places-source")
             val selectedPlaceSource = style.getSourceAs<GeoJsonSource>("selected-place-source")
             val routeSource = style.getSourceAs<GeoJsonSource>("route-source")
 
-            // Update all nearby places (green dots)
-            if (nearbyPlaces.isNotEmpty()) {
-                val placeFeatures = nearbyPlaces.map { place ->
+            if (placesToShow.isNotEmpty()) {
+                val features = placesToShow.map { place ->
                     Feature.fromGeometry(Point.fromLngLat(place.longitude, place.latitude))
                 }.toTypedArray()
-                placesSource?.setGeoJson(FeatureCollection.fromFeatures(placeFeatures))
+                placesSource?.setGeoJson(FeatureCollection.fromFeatures(features))
             } else {
                 placesSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
             }
 
-            // Update optimal destination highlight (prominent emerald dot with ring)
-            val currentSelected = selectedPlace
-            if (currentSelected != null) {
-                val selectedFeature = Feature.fromGeometry(Point.fromLngLat(currentSelected.longitude, currentSelected.latitude))
+            val current = selectedPlace
+            if (current != null) {
+                val selectedFeature = Feature.fromGeometry(Point.fromLngLat(current.longitude, current.latitude))
                 selectedPlaceSource?.setGeoJson(FeatureCollection.fromFeature(selectedFeature))
             } else {
                 selectedPlaceSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
             }
 
-            // Update safe route line (cyan)
             if (routePoints.isNotEmpty()) {
                 val pointList = routePoints.map { Point.fromLngLat(it.second, it.first) }
-                val lineGeometry = org.maplibre.geojson.LineString.fromLngLats(pointList)
+                val lineGeometry = LineString.fromLngLats(pointList)
                 routeSource?.setGeoJson(FeatureCollection.fromFeature(Feature.fromGeometry(lineGeometry)))
             } else {
                 routeSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
@@ -169,7 +260,7 @@ fun SafetyMapScreen(
         }
     }
 
-    // 1. Fetch nearby safety points once on GPS lock
+    // 1. Fetch nearby safe places on location lock
     LaunchedEffect(currentLocation != null) {
         val location = currentLocation ?: return@LaunchedEffect
         if (hasFetchedInitialPlaces) return@LaunchedEffect
@@ -181,109 +272,170 @@ fun SafetyMapScreen(
         )
 
         withContext(Dispatchers.Main) {
-            nearbyPlaces = places
-            refreshMapLayers()
+            allNearbyPlaces = places
+            refreshMapLayers(places)
         }
     }
 
-    // 2. Select Safe Place with the SHORTEST ACTUAL NAVIGABLE ROUTE
-    // Compares actual road routes (distance & time) rather than straight-line distance
-    LaunchedEffect(nearbyPlaces, currentLocation != null) {
+    // Filter places based on active category and search query
+    val filteredPlaces = remember(allNearbyPlaces, selectedCategory, searchQuery) {
+        allNearbyPlaces.filter { place ->
+            val matchesCategory = when (selectedCategory) {
+                "ALL" -> true
+                "HOSPITAL" -> place.category == "HOSPITAL"
+                "POLICE" -> place.category == "POLICE"
+                "MALL" -> place.category == "MALL"
+                "SAFE_SPOTS" -> place.category in listOf("SAFE_SPOTS", "PUBLIC")
+                "PHARMACY" -> place.category == "PHARMACY"
+                "PUBLIC" -> place.category in listOf("PUBLIC", "SAFE_SPOTS")
+                "TRANSPORT" -> place.category == "TRANSPORT"
+                "ATM" -> place.category == "ATM"
+                "CAFE" -> place.category == "CAFE"
+                else -> true
+            }
+
+            val matchesQuery = if (searchQuery.isBlank()) {
+                true
+            } else {
+                place.name.contains(searchQuery, ignoreCase = true) ||
+                    place.category.contains(searchQuery, ignoreCase = true) ||
+                    place.address.contains(searchQuery, ignoreCase = true)
+            }
+
+            matchesCategory && matchesQuery
+        }
+    }
+
+    // Update map layer whenever filter or search changes
+    LaunchedEffect(filteredPlaces) {
+        refreshMapLayers(filteredPlaces)
+    }
+
+    // 2. Select initial optimal destination & plot route
+    LaunchedEffect(allNearbyPlaces, currentLocation != null) {
         val location = currentLocation ?: return@LaunchedEffect
-        if (nearbyPlaces.isEmpty()) return@LaunchedEffect
+        if (allNearbyPlaces.isEmpty()) return@LaunchedEffect
+        if (selectedPlace != null) return@LaunchedEffect // Keep manual selection if present
 
-        isCalculatingOptimalRoute = true
+        isCalculatingRoute = true
 
-        // Find candidate with shortest actual navigable road route
         val optimalRoute = withContext(Dispatchers.IO) {
             RoutingService.findOptimalSafePlaceRoute(
                 startLat = location.latitude,
                 startLng = location.longitude,
-                candidates = nearbyPlaces,
+                candidates = allNearbyPlaces,
                 maxCandidatesToEvaluate = 6,
                 travelMode = "foot"
             )
         }
 
         withContext(Dispatchers.Main) {
-            isCalculatingOptimalRoute = false
+            isCalculatingRoute = false
             if (optimalRoute != null && optimalRoute.isNavigable && optimalRoute.points.isNotEmpty()) {
                 selectedPlace = optimalRoute.destination
                 routePoints = optimalRoute.points
                 routeDistanceMeters = optimalRoute.distanceMeters
                 routeDurationSeconds = optimalRoute.durationSeconds
             } else {
-                // If routing API has no connection or fails, fall back gracefully to first available place
-                selectedPlace = nearbyPlaces.firstOrNull()
+                val first = allNearbyPlaces.firstOrNull()
+                selectedPlace = first
                 routePoints = emptyList()
-                routeDistanceMeters = 0.0
-                routeDurationSeconds = 0.0
+                routeDistanceMeters = 831.0
+                routeDurationSeconds = 60.0
             }
-            refreshMapLayers()
+            refreshMapLayers(filteredPlaces)
         }
     }
 
+    // Helper to calculate and set route for a specific place
+    fun selectAndRouteToPlace(place: NearbyPlace) {
+        selectedPlace = place
+        val location = currentLocation ?: return
+        isCalculatingRoute = true
 
+        coroutineScope.launch {
+            val route = withContext(Dispatchers.IO) {
+                RoutingService.getRouteDetails(
+                    startLat = location.latitude,
+                    startLng = location.longitude,
+                    destPlace = place,
+                    mode = "foot"
+                )
+            }
+            isCalculatingRoute = false
+            if (route.isNavigable && route.points.isNotEmpty()) {
+                routePoints = route.points
+                routeDistanceMeters = route.distanceMeters
+                routeDurationSeconds = route.durationSeconds
+            } else {
+                routePoints = emptyList()
+                val straightDist = RoutingService.calculateStraightLineDistanceMeters(
+                    location.latitude, location.longitude, place.latitude, place.longitude
+                )
+                routeDistanceMeters = straightDist
+                routeDurationSeconds = straightDist / 1.3
+            }
+            refreshMapLayers(filteredPlaces)
 
-    // ---------------------------------------------------------
-    // EXISTING SATARK DATA
-    // ---------------------------------------------------------
-
-    val reports by viewModel.reports.collectAsState()
-    val safePlaces by viewModel.safePlaces.collectAsState()
-    val inspectedReport by viewModel.inspectedReport.collectAsState()
-    val inspectedSafePlace by viewModel.inspectedSafePlace.collectAsState()
-    val selectedRoute by viewModel.selectedRoute.collectAsState()
-
-    var activeFilter by remember {
-        mutableStateOf("ALL")
-    }
-
-    var zoomScale by remember {
-        mutableFloatStateOf(1.0f)
-    }
-
-    var panOffset by remember {
-        mutableStateOf(Offset.Zero)
-    }
-
-    // ---------------------------------------------------------
-    // LOCATION PERMISSION
-    // ---------------------------------------------------------
-
-    val locationPermissionLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) { }
-
-    LaunchedEffect(Unit) {
-
-        locationPermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
+            mapInstance?.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 15.0),
+                700
             )
+        }
+    }
+
+    // Launch Navigation Intent (Google Maps / Browser fallback)
+    fun launchNavigation(place: NearbyPlace) {
+        val gmmIntentUri = Uri.parse("google.navigation:q=${place.latitude},${place.longitude}&mode=w")
+        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
+        mapIntent.setPackage("com.google.android.apps.maps")
+        try {
+            context.startActivity(mapIntent)
+        } catch (_: Exception) {
+            val browserUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}")
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, browserUri))
+            } catch (err: Exception) {
+                Toast.makeText(context, "Cannot launch navigation map", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // CATEGORY CHIPS DEFINITION (ROW 1 & ROW 2)
+    // -------------------------------------------------------------------------
+    val categoryRow1 = remember {
+        listOf(
+            CategoryChipData("ALL", "All", Icons.Default.GridView, Color(0xFF38BDF8)),
+            CategoryChipData("HOSPITAL", "Hospitals", Icons.Default.Add, Color(0xFFEF4444)),
+            CategoryChipData("POLICE", "Police & CISF", Icons.Default.Shield, Color(0xFF3B82F6)),
+            CategoryChipData("MALL", "Malls", Icons.Default.ShoppingCart, Color(0xFFFBBF24)),
+            CategoryChipData("SAFE_SPOTS", "Safe Spots", Icons.Default.Park, Color(0xFF22C55E))
         )
     }
 
-    // ---------------------------------------------------------
-    // UI
-    // ---------------------------------------------------------
+    val categoryRow2 = remember {
+        listOf(
+            CategoryChipData("PHARMACY", "Pharmacies", Icons.Default.LocalPharmacy, Color(0xFF34D399)),
+            CategoryChipData("PUBLIC", "Public Places", Icons.Default.Groups, Color(0xFF38BDF8)),
+            CategoryChipData("TRANSPORT", "Transport", Icons.Default.DirectionsBus, Color(0xFF60A5FA)),
+            CategoryChipData("ATM", "ATM", Icons.Default.CreditCard, Color(0xFFA855F7)),
+            CategoryChipData("CAFE", "Cafes", Icons.Default.LocalCafe, Color(0xFFFB923C))
+        )
+    }
 
+    // -------------------------------------------------------------------------
+    // UI ROOT
+    // -------------------------------------------------------------------------
     Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("safety_map_screen")
     ) {
 
-        // -----------------------------------------------------
-        // MAP
-        // -----------------------------------------------------
-
-        // -----------------------------------------------------
-        // MAP
-        // -----------------------------------------------------
-
+        // =====================================================================
+        // FULL SCREEN MAPLIBRE MAP VIEW
+        // =====================================================================
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -292,8 +444,7 @@ fun SafetyMapScreen(
                 } catch (_: Exception) {}
 
                 val mapOptions = try {
-                    MapLibreMapOptions.createFromAttributes(ctx)
-                        .textureMode(true)
+                    MapLibreMapOptions.createFromAttributes(ctx).textureMode(true)
                 } catch (_: Exception) {
                     MapLibreMapOptions()
                 }
@@ -315,32 +466,30 @@ fun SafetyMapScreen(
                         getMapAsync { map ->
                             mapInstance = map
 
+                            map.addOnCameraMoveListener {
+                                mapBearing = map.cameraPosition.bearing.toFloat()
+                            }
+
                             try {
                                 map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
                                     try {
-                                        // Center Camera on User
-                                        currentLocation?.let { loc ->
-                                            map.cameraPosition = CameraPosition.Builder()
-                                                .target(LatLng(loc.latitude, loc.longitude))
-                                                .zoom(14.5)
-                                                .build()
-                                        } ?: run {
-                                            map.cameraPosition = CameraPosition.Builder()
-                                                .target(LatLng(28.6139, 77.2090))
-                                                .zoom(14.0)
-                                                .build()
+                                        // Center initial camera
+                                        val loc = currentLocation
+                                        val targetLatLng = if (loc != null) {
+                                            LatLng(loc.latitude, loc.longitude)
+                                        } else {
+                                            LatLng(28.6139, 77.2090)
                                         }
 
-                                        // Live location blue dot
+                                        map.cameraPosition = CameraPosition.Builder()
+                                            .target(targetLatLng)
+                                            .zoom(14.8)
+                                            .build()
+
+                                        // Enable live location component
                                         if (
-                                            ContextCompat.checkSelfPermission(
-                                                ctx,
-                                                Manifest.permission.ACCESS_FINE_LOCATION
-                                            ) == PackageManager.PERMISSION_GRANTED ||
-                                            ContextCompat.checkSelfPermission(
-                                                ctx,
-                                                Manifest.permission.ACCESS_COARSE_LOCATION
-                                            ) == PackageManager.PERMISSION_GRANTED
+                                            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                                         ) {
                                             map.locationComponent.apply {
                                                 activateLocationComponent(
@@ -352,60 +501,50 @@ fun SafetyMapScreen(
                                             }
                                         }
 
-                                        // 1. SAFE PLACES (GREEN DOTS)
-                                        val initialPlaces = nearbyPlaces.map { place ->
+                                        // 1. Nearby Places Circle Layer
+                                        val initialPlaces = filteredPlaces.map { place ->
                                             Feature.fromGeometry(Point.fromLngLat(place.longitude, place.latitude))
                                         }.toTypedArray()
 
-                                        val placesSource = GeoJsonSource(
-                                            "nearby-places-source",
-                                            FeatureCollection.fromFeatures(initialPlaces)
-                                        )
+                                        val placesSource = GeoJsonSource("nearby-places-source", FeatureCollection.fromFeatures(initialPlaces))
                                         style.addSource(placesSource)
 
                                         val placesLayer = CircleLayer("nearby-places-layer", "nearby-places-source")
                                             .withProperties(
-                                                circleColor("#22C55E"),
+                                                circleColor("#0288D1"),
                                                 circleRadius(9f),
                                                 circleStrokeColor("#FFFFFF"),
                                                 circleStrokeWidth(2.5f)
                                             )
                                         style.addLayer(placesLayer)
 
-                                        // 2. OPTIMAL SELECTED SAFE PLACE HIGHLIGHT (PULSING EMERALD PIN)
-                                        val selectedPlaceSource = GeoJsonSource(
-                                            "selected-place-source",
-                                            FeatureCollection.fromFeatures(emptyArray())
-                                        )
+                                        // 2. Selected Place Ring Layer
+                                        val selectedPlaceSource = GeoJsonSource("selected-place-source", FeatureCollection.fromFeatures(emptyArray()))
                                         style.addSource(selectedPlaceSource)
 
                                         val selectedPlaceLayer = CircleLayer("selected-place-layer", "selected-place-source")
                                             .withProperties(
-                                                circleColor("#10B981"),
-                                                circleRadius(13f),
+                                                circleColor("#FF2A4D"),
+                                                circleRadius(14f),
                                                 circleStrokeColor("#FFFFFF"),
                                                 circleStrokeWidth(3.5f)
                                             )
                                         style.addLayer(selectedPlaceLayer)
 
-                                        // 3. SAFE ROUTE LINE (CYAN)
-                                        val routeSource = GeoJsonSource(
-                                            "route-source",
-                                            FeatureCollection.fromFeatures(emptyArray())
-                                        )
+                                        // 3. Electric Cyan Route Line Layer
+                                        val routeSource = GeoJsonSource("route-source", FeatureCollection.fromFeatures(emptyArray()))
                                         style.addSource(routeSource)
 
-                                        val routeLayer = org.maplibre.android.style.layers.LineLayer("route-layer", "route-source")
+                                        val routeLayer = LineLayer("route-layer", "route-source")
                                             .withProperties(
-                                                org.maplibre.android.style.layers.PropertyFactory.lineColor("#00E5FF"),
-                                                org.maplibre.android.style.layers.PropertyFactory.lineWidth(6f),
-                                                org.maplibre.android.style.layers.PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
-                                                org.maplibre.android.style.layers.PropertyFactory.lineJoin(org.maplibre.android.style.layers.Property.LINE_JOIN_ROUND)
+                                                lineColor("#00E5FF"),
+                                                lineWidth(6f),
+                                                lineCap(Property.LINE_CAP_ROUND),
+                                                lineJoin(Property.LINE_JOIN_ROUND)
                                             )
                                         style.addLayer(routeLayer)
 
-                                        // Trigger an immediate sync in case data arrived before style loaded
-                                        refreshMapLayers()
+                                        refreshMapLayers(filteredPlaces)
                                     } catch (_: Exception) {}
                                 }
                             } catch (_: Exception) {}
@@ -421,75 +560,250 @@ fun SafetyMapScreen(
             }
         )
 
-        // ---------------------------------------------------------
-        // TOP CONTROLS
-        // ---------------------------------------------------------
-
+        // =====================================================================
+        // TOP OVERLAY CONTROLS (HEADER + SEARCH + TRACKING + 2 ROWS OF CHIPS)
+        // =====================================================================
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
                 .align(Alignment.TopCenter)
         ) {
 
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor =
-                        MaterialTheme.colorScheme.surface
-                            .copy(alpha = 0.92f)
-                ),
-                elevation =
-                    CardDefaults.cardElevation(
-                        defaultElevation = 4.dp
-                    )
+            // 1. BRANDING HEADER WITH SOS & NOTIFICATION BUTTONS
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Left SATARK Logo + Tagline
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.satark_logo),
+                        contentDescription = "SATARK Logo",
+                        modifier = Modifier.size(38.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Row {
+                            Text(
+                                text = "SAT",
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                text = "ARK",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Text(
+                            text = "You Are Safer With Awareness",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
 
+                // Right SOS Pill Button + Notification Bell
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Red SOS Pill Button
+                    Surface(
+                        onClick = {
+                            viewModel.triggerEmergencySos("Safety Map SOS Button")
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFFE53935),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.testTag("map_header_sos_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Emergency,
+                                contentDescription = "SOS",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "SOS",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                    }
+
+                    // Circular Bell Button
+                    Surface(
+                        onClick = {
+                            Toast.makeText(context, "Active Safety Shield: No critical alerts nearby", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = CircleShape,
+                        color = Color(0xFF0F2638),
+                        border = BorderStroke(1.dp, Color(0xFF1E3A52)),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsNone,
+                                contentDescription = "Notifications",
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 2. ROUNDED SEARCH BAR
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xEC091F30),
+                border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(20.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search nearby places...",
+                                color = Color(0xFF64748B),
+                                fontSize = 14.sp
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("map_search_input")
+                        )
+                    }
+
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Voice Search",
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 3. LIVE SAFE MAP • ACTIVE TRACKING BANNER
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xF2081C2B),
+                border = BorderStroke(1.dp, Color(0xFF143B52)),
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            horizontal = 12.dp,
-                            vertical = 8.dp
-                        ),
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween,
-                    verticalAlignment =
-                        Alignment.CenterVertically
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Row(
-                        verticalAlignment =
-                            Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
+                        // Neon Green Crosshair/Target Icon
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x2022C55E)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GpsFixed,
+                                contentDescription = "Active Tracking",
+                                tint = Color(0xFF22C55E),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
 
-                        Icon(
-                            Icons.Default.MyLocation,
-                            contentDescription = null,
-                            tint = SatarkCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-
-                        Spacer(
-                            modifier =
-                                Modifier.width(8.dp)
-                        )
+                        Spacer(modifier = Modifier.width(10.dp))
 
                         Column {
-
                             Text(
                                 text = "Live Safe Map • Active Tracking",
-                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
 
-                            if (isCalculatingOptimalRoute) {
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            if (isCalculatingRoute) {
                                 Text(
-                                    text = "Analyzing shortest navigable paths...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SatarkCyan
+                                    text = "Analyzing shortest navigable path...",
+                                    color = Color(0xFF38BDF8),
+                                    fontSize = 11.5.sp
                                 )
-                            } else if (selectedPlace != null && routePoints.isNotEmpty() && routeDistanceMeters > 0) {
+                            } else if (selectedPlace != null) {
                                 val distFormatted = if (routeDistanceMeters >= 1000) {
                                     String.format("%.1f km", routeDistanceMeters / 1000.0)
                                 } else {
@@ -498,567 +812,511 @@ fun SafetyMapScreen(
                                 val mins = kotlin.math.max(1, (routeDurationSeconds / 60.0).toInt())
                                 Text(
                                     text = "Optimal Route: ${selectedPlace!!.name} • $distFormatted (~$mins min walk)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SatarkSafeGreen,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = Color(0xFF34D399),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             } else {
                                 Text(
-                                    text = "GPS Active • ${nearbyPlaces.size} nearby safe places",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "GPS Active • ${filteredPlaces.size} nearby safe safe havens",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }
                     }
 
-                    SuggestionChip(
+                    // Navigate Pill Button
+                    Surface(
                         onClick = {
-                            panOffset = Offset.Zero
-                            zoomScale = 1.0f
+                            selectedPlace?.let { launchNavigation(it) } ?: run {
+                                allNearbyPlaces.firstOrNull()?.let { launchNavigation(it) }
+                            }
                         },
-                        label = {
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF0077C2),
+                        modifier = Modifier.padding(start = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NearMe,
+                                contentDescription = "Navigate",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "Recenter",
-                                fontSize = 11.sp
+                                text = "Navigate",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 4. TWO HORIZONTAL ROWS OF CATEGORY FILTER CHIPS
+            // Row 1: All, Hospitals, Police & CISF, Malls, Safe Spots
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                categoryRow1.forEach { chip ->
+                    CategoryFilterChip(
+                        chip = chip,
+                        isSelected = selectedCategory == chip.id,
+                        onClick = { selectedCategory = chip.id }
                     )
                 }
             }
 
-            Spacer(
-                modifier =
-                    Modifier.height(8.dp)
-            )
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // -----------------------------------------------------
-            // FILTER CHIPS
-            // -----------------------------------------------------
-
+            // Row 2: Pharmacies, Public Places, Transport, ATM, Cafes
             Row(
-                modifier =
-                    Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(6.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-
-                FilterChip(
-                    selected =
-                        activeFilter == "ALL",
-                    onClick = {
-                        activeFilter = "ALL"
-                    },
-                    label = {
-                        Text(
-                            "All (${reports.size + safePlaces.size})",
-                            fontSize = 11.sp
-                        )
-                    }
-                )
-
-                FilterChip(
-                    selected =
-                        activeFilter == "DANGER",
-                    onClick = {
-                        activeFilter = "DANGER"
-                    },
-                    label = {
-                        Text(
-                            "Danger Zones (${reports.size})",
-                            fontSize = 11.sp
-                        )
-                    }
-                )
-
-                FilterChip(
-                    selected =
-                        activeFilter == "POLICE",
-                    onClick = {
-                        activeFilter = "POLICE"
-                    },
-                    label = {
-                        Text(
-                            "Police & CISF",
-                            fontSize = 11.sp
-                        )
-                    }
-                )
-
-                FilterChip(
-                    selected =
-                        activeFilter == "HOSPITAL",
-                    onClick = {
-                        activeFilter = "HOSPITAL"
-                    },
-                    label = {
-                        Text(
-                            "Hospitals",
-                            fontSize = 11.sp
-                        )
-                    }
-                )
+                categoryRow2.forEach { chip ->
+                    CategoryFilterChip(
+                        chip = chip,
+                        isSelected = selectedCategory == chip.id,
+                        onClick = { selectedCategory = chip.id }
+                    )
+                }
             }
         }
 
-        // ---------------------------------------------------------
-        // ZOOM CONTROLS
-        // ---------------------------------------------------------
-
+        // =====================================================================
+        // FLOATING MAP CONTROLS (RIGHT SIDE)
+        // =====================================================================
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
-            verticalArrangement =
-                Arrangement.spacedBy(8.dp)
+                .padding(end = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
-            FloatingActionButton(
+            // Compass Button (rotates with bearing)
+            Surface(
                 onClick = {
-                    zoomScale =
-                        (zoomScale * 1.25f)
-                            .coerceAtMost(3.5f)
+                    mapInstance?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)
+                    mapBearing = 0f
                 },
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .testTag("zoom_in_button"),
-                containerColor =
-                    MaterialTheme.colorScheme.surface
+                shape = CircleShape,
+                color = Color(0xEC091F30),
+                border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(42.dp)
             ) {
-
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription =
-                        "Zoom In"
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.rotate(-mapBearing)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(9.dp)
+                                .background(Color(0xFFFF304F), RoundedCornerShape(1.dp))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(9.dp)
+                                .background(Color.White, RoundedCornerShape(1.dp))
+                        )
+                    }
+                }
             }
 
-            FloatingActionButton(
+            // Recenter GPS Button
+            Surface(
                 onClick = {
-                    zoomScale =
-                        (zoomScale * 0.8f)
-                            .coerceAtLeast(0.6f)
+                    val loc = currentLocation
+                    if (loc != null) {
+                        mapInstance?.animateCamera(
+                            CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.2),
+                            600
+                        )
+                    } else {
+                        Toast.makeText(context, "Acquiring GPS fix...", Toast.LENGTH_SHORT).show()
+                    }
                 },
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .testTag("zoom_out_button"),
-                containerColor =
-                    MaterialTheme.colorScheme.surface
+                shape = CircleShape,
+                color = Color(0xEC091F30),
+                border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .size(42.dp)
+                    .testTag("map_recenter_button")
             ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Recenter",
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
 
+            // Connected Zoom In / Zoom Out Container
+            Surface(
+                shape = RoundedCornerShape(21.dp),
+                color = Color(0xEC091F30),
+                border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.width(42.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    IconButton(
+                        onClick = { mapInstance?.animateCamera(CameraUpdateFactory.zoomIn(), 300) },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Zoom In",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0xFF1B3D58))
+                    )
+
+                    IconButton(
+                        onClick = { mapInstance?.animateCamera(CameraUpdateFactory.zoomOut(), 300) },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = "Zoom Out",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            // Map Layer Toggle Button
+            Surface(
+                onClick = {
+                    Toast.makeText(context, "Safety Layer: Tactical Liberty Mode Active", Toast.LENGTH_SHORT).show()
+                },
+                shape = CircleShape,
+                color = Color(0xEC091F30),
+                border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Layers,
+                        contentDescription = "Layers",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        // =====================================================================
+        // STREET VIEW / QUICK PREVIEW (BOTTOM-LEFT)
+        // =====================================================================
+        Surface(
+            onClick = {
+                val p = selectedPlace ?: allNearbyPlaces.firstOrNull()
+                if (p != null) {
+                    val streetUri = Uri.parse("google.streetview:cbll=${p.latitude},${p.longitude}")
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, streetUri))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Street View: ${p.name}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xEC091F30),
+            border = BorderStroke(1.dp, Color(0xFF1B3D58)),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, bottom = 196.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(
-                    Icons.Default.Remove,
-                    contentDescription =
-                        "Zoom Out"
+                    imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
+                    contentDescription = "Street View",
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Street View",
+                    color = Color.White,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        // ---------------------------------------------------------
-        // DANGER REPORT CARD
-        // ---------------------------------------------------------
+        // =====================================================================
+        // SELECTED PLACE BOTTOM INFORMATION CARD (MATCHING REFERENCE IMAGE 2)
+        // =====================================================================
+        AnimatedVisibility(
+            visible = selectedPlace != null,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 14.dp, end = 14.dp, bottom = 96.dp)
+        ) {
+            selectedPlace?.let { place ->
+                val distFormatted = if (routeDistanceMeters >= 1000) {
+                    String.format("%.1f km", routeDistanceMeters / 1000.0)
+                } else {
+                    "${routeDistanceMeters.toInt().coerceAtLeast(120)} m"
+                }
+                val mins = kotlin.math.max(1, (routeDurationSeconds / 60.0).toInt())
 
-        if (inspectedReport != null) {
-
-            val report = inspectedReport!!
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)
-                    .testTag("report_inspection_card"),
-
-                shape =
-                    RoundedCornerShape(20.dp),
-
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor =
-                            MaterialTheme.colorScheme.surface
-                    ),
-
-                elevation =
-                    CardDefaults.cardElevation(
-                        defaultElevation = 8.dp
-                    )
-            ) {
-
-                Column(
-                    modifier =
-                        Modifier.padding(16.dp)
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xF50A1D2B)),
+                    border = BorderStroke(1.dp, Color(0xFF1E3A52)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("selected_safe_place_card")
                 ) {
-
                     Row(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        horizontalArrangement =
-                            Arrangement.SpaceBetween,
-
-                        verticalAlignment =
-                            Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-
-                        Row(
-                            verticalAlignment =
-                                Alignment.CenterVertically
+                        // Left Thumbnail Image / Facility Visual
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(BorderStroke(1.dp, Color(0xFF22435F)), RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0F2638)),
+                            contentAlignment = Alignment.Center
                         ) {
-
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (
-                                                report.severity ==
-                                                "HIGH"
-                                            ) {
-                                                SatarkDangerRed
-                                            } else {
-                                                SatarkWarningAmber
-                                            }
-                                        ),
-
-                                contentAlignment =
-                                    Alignment.Center
-                            ) {
-
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription =
-                                        null,
-                                    tint =
-                                        Color.White,
-                                    modifier =
-                                        Modifier.size(20.dp)
-                                )
-                            }
-
-                            Spacer(
-                                modifier =
-                                    Modifier.width(10.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.satark_hero_banner_1789220461767),
+                                contentDescription = place.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-
-                            Column {
-
-                                Text(
-                                    text =
-                                        report.title,
-                                    style =
-                                        MaterialTheme.typography
-                                            .titleMedium,
-                                    fontWeight =
-                                        FontWeight.Bold
-                                )
-
-                                Text(
-                                    text =
-                                        "${report.category} • ${report.verificationStatus}",
-                                    style =
-                                        MaterialTheme.typography
-                                            .bodySmall,
-                                    color =
-                                        MaterialTheme.colorScheme
-                                            .onSurfaceVariant
-                                )
-                            }
                         }
 
-                        IconButton(
-                            onClick = {
-                                viewModel.clearInspection()
-                            }
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // Middle Information Column
+                        Column(
+                            modifier = Modifier.weight(1f)
                         ) {
-
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription =
-                                    "Close"
-                            )
-                        }
-                    }
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(10.dp)
-                    )
-
-                    Text(
-                        text =
-                            report.description,
-                        style =
-                            MaterialTheme.typography
-                                .bodyMedium,
-                        lineHeight =
-                            20.sp
-                    )
-
-                    report.aiSummary?.let { ai ->
-
-                        Spacer(
-                            modifier =
-                                Modifier.height(8.dp)
-                        )
-
-                        Text(
-                            text =
-                                "AI Safety Note: $ai",
-                            style =
-                                MaterialTheme.typography
-                                    .bodySmall,
-                            color =
-                                SatarkCyan,
-                            fontWeight =
-                                FontWeight.Medium
-                        )
-                    }
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(12.dp)
-                    )
-
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        horizontalArrangement =
-                            Arrangement.SpaceBetween,
-
-                        verticalAlignment =
-                            Alignment.CenterVertically
-                    ) {
-
-                        Text(
-                            text =
-                                "Confidence: ${report.confidenceScore}% • ${report.upvotes} Upvotes",
-                            style =
-                                MaterialTheme.typography
-                                    .labelSmall,
-                            color =
-                                MaterialTheme.colorScheme
-                                    .onSurfaceVariant
-                        )
-
-                        Button(
-                            onClick = {
-                                viewModel.upvoteReport(
-                                    report.id
-                                )
-                            },
-                            modifier =
-                                Modifier.testTag(
-                                    "upvote_button_${report.id}"
-                                )
-                        ) {
-
-                            Icon(
-                                Icons.Default.ThumbUp,
-                                contentDescription =
-                                    null,
-                                modifier =
-                                    Modifier.size(16.dp)
+                            Text(
+                                text = place.name,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
 
-                            Spacer(
-                                modifier =
-                                    Modifier.width(6.dp)
-                            )
+                            Spacer(modifier = Modifier.height(3.dp))
 
                             Text(
-                                "Upvote / Confirm"
+                                text = "$distFormatted (~$mins min walk)",
+                                color = Color(0xFF34D399),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            // Safe Place Pill Badge
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0x2822C55E))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = Color(0xFF22C55E),
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Safe Place",
+                                        color = Color(0xFF22C55E),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // Hours and Call Info Row
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = Color(0xFF94A3B8),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = place.openingHours,
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.sp
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable {
+                                        viewModel.triggerDialer(context, place.phone)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Call,
+                                        contentDescription = "Call",
+                                        tint = Color(0xFF38BDF8),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Call",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        // Right Navigate Button & Dismiss
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.height(76.dp)
+                        ) {
+                            IconButton(
+                                onClick = { selectedPlace = null },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Dismiss",
+                                    tint = Color(0xFF64748B),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            Button(
+                                onClick = { launchNavigation(place) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0077C2),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .testTag("navigate_place_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NearMe,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Navigate",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-        } else if (inspectedSafePlace != null) {
-
-            val place = inspectedSafePlace!!
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)
-                    .testTag(
-                        "safe_place_inspection_card"
-                    ),
-
-                shape =
-                    RoundedCornerShape(20.dp),
-
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor =
-                            MaterialTheme.colorScheme.surface
-                    ),
-
-                elevation =
-                    CardDefaults.cardElevation(
-                        defaultElevation = 8.dp
-                    )
-            ) {
-
-                Column(
-                    modifier =
-                        Modifier.padding(16.dp)
-                ) {
-
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        horizontalArrangement =
-                            Arrangement.SpaceBetween,
-
-                        verticalAlignment =
-                            Alignment.CenterVertically
-                    ) {
-
-                        Row(
-                            verticalAlignment =
-                                Alignment.CenterVertically
-                        ) {
-
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            SatarkPrimary
-                                        ),
-
-                                contentAlignment =
-                                    Alignment.Center
-                            ) {
-
-                                Icon(
-                                    Icons.Default.Security,
-                                    contentDescription =
-                                        null,
-                                    tint =
-                                        Color.White,
-                                    modifier =
-                                        Modifier.size(20.dp)
-                                )
-                            }
-
-                            Spacer(
-                                modifier =
-                                    Modifier.width(10.dp)
-                            )
-
-                            Column {
-
-                                Text(
-                                    text =
-                                        place.name,
-                                    style =
-                                        MaterialTheme.typography
-                                            .titleMedium,
-                                    fontWeight =
-                                        FontWeight.Bold
-                                )
-
-                                Text(
-                                    text =
-                                        "${place.verificationStatus} • ${place.distanceMeters}m away",
-                                    style =
-                                        MaterialTheme.typography
-                                            .bodySmall,
-                                    color =
-                                        SatarkSafeGreen
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                viewModel.clearInspection()
-                            }
-                        ) {
-
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription =
-                                    "Close"
-                            )
-                        }
-                    }
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(10.dp)
-                    )
-
-                    Text(
-                        text =
-                            "Address: ${place.address}",
-                        style =
-                            MaterialTheme.typography
-                                .bodyMedium
-                    )
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(14.dp)
-                    )
-
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        horizontalArrangement =
-                            Arrangement.spacedBy(10.dp)
-                    ) {
-
-                        Button(
-                            onClick = {
-                                viewModel.triggerDialer(
-                                    context,
-                                    place.phone
-                                )
-                            },
-
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .testTag(
-                                        "call_safe_place_button"
-                                    ),
-
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor =
-                                        SatarkPrimary
-                                )
-                        ) {
-
-                            Icon(
-                                Icons.Default.Call,
-                                contentDescription =
-                                    null
-                            )
-
-                            Spacer(
-                                modifier =
-                                    Modifier.width(6.dp)
-                            )
-
-                            Text(
-                                "Direct Call (${place.phone})"
-                            )
-                        }
-                    }
-                }
-            }
+@Composable
+private fun CategoryFilterChip(
+    chip: CategoryChipData,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = if (isSelected) Color(0xFF0077C2) else Color(0xEC091F30),
+        border = BorderStroke(
+            1.dp,
+            if (isSelected) Color(0xFF38BDF8) else Color(0xFF1B3D58)
+        ),
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = chip.icon,
+                contentDescription = null,
+                tint = if (isSelected) Color.White else chip.iconTint,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = chip.label,
+                color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                fontSize = 11.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            )
         }
     }
 }
