@@ -22,7 +22,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -553,24 +553,19 @@ fun SafetyMapScreen(
     }
 
     // -------------------------------------------------------------------------
-    // CATEGORY CHIP DEFINITIONS
+    // CATEGORY CHIP DEFINITIONS (Single unified horizontal row)
     // -------------------------------------------------------------------------
-    val categoryRow1 = remember {
+    val allCategories = remember {
         listOf(
             CategoryChipData("ALL", "All", Icons.Default.GridView, Color(0xFF38BDF8)),
             CategoryChipData("HOSPITAL", "Hospitals", Icons.Default.Add, Color(0xFFEF4444)),
             CategoryChipData("POLICE", "Police & CISF", Icons.Default.Shield, Color(0xFF3B82F6)),
-            CategoryChipData("MALL", "Malls", Icons.Default.ShoppingCart, Color(0xFFFBBF24)),
-            CategoryChipData("SAFE_SPOTS", "Safe Spots", Icons.Default.Park, Color(0xFF22C55E))
-        )
-    }
-
-    val categoryRow2 = remember {
-        listOf(
+            CategoryChipData("SAFE_SPOTS", "Safe Spots", Icons.Default.Park, Color(0xFF22C55E)),
             CategoryChipData("PHARMACY", "Pharmacies", Icons.Default.LocalPharmacy, Color(0xFF34D399)),
             CategoryChipData("PUBLIC", "Public Places", Icons.Default.Groups, Color(0xFF38BDF8)),
             CategoryChipData("TRANSPORT", "Transport", Icons.Default.DirectionsBus, Color(0xFF60A5FA)),
             CategoryChipData("ATM", "ATM", Icons.Default.CreditCard, Color(0xFFA855F7)),
+            CategoryChipData("MALL", "Malls", Icons.Default.ShoppingCart, Color(0xFFFBBF24)),
             CategoryChipData("CAFE", "Cafes", Icons.Default.LocalCafe, Color(0xFFFB923C))
         )
     }
@@ -619,6 +614,27 @@ fun SafetyMapScreen(
 
                             map.addOnCameraMoveListener {
                                 mapBearing = map.cameraPosition.bearing.toFloat()
+                            }
+
+                            map.addOnMapClickListener { latLng ->
+                                val closestPlace = filteredPlaces.minByOrNull { place ->
+                                    RoutingService.calculateStraightLineDistanceMeters(
+                                        latLng.latitude, latLng.longitude, place.latitude, place.longitude
+                                    )
+                                }
+                                if (closestPlace != null) {
+                                    val dist = RoutingService.calculateStraightLineDistanceMeters(
+                                        latLng.latitude, latLng.longitude, closestPlace.latitude, closestPlace.longitude
+                                    )
+                                    if (dist < 180.0) {
+                                        computeRouteToPlace(closestPlace, travelMode)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                }
                             }
 
                             try {
@@ -876,30 +892,30 @@ fun SafetyMapScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 2. ROUNDED SEARCH BAR
+            // 2. COMPACT ROUNDED SEARCH BAR (Single-line, non-wrapping)
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 6.dp,
+                shadowElevation = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(42.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Search",
                         tint = Color(0xFF94A3B8),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
 
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Box(
                         modifier = Modifier.weight(1f),
@@ -907,9 +923,11 @@ fun SafetyMapScreen(
                     ) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "Search nearby hospitals, police, transit...",
+                                text = "Search nearby places...",
                                 color = Color(0xFF64748B),
-                                fontSize = 13.5.sp
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         BasicTextField(
@@ -918,7 +936,7 @@ fun SafetyMapScreen(
                             singleLine = true,
                             textStyle = TextStyle(
                                 color = Color.White,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             ),
                             cursorBrush = SolidColor(Color(0xFF38BDF8)),
@@ -931,259 +949,203 @@ fun SafetyMapScreen(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
                             onClick = { searchQuery = "" },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear",
                                 tint = Color(0xFF94A3B8),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = "Voice Search",
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 3. LIVE SAFE MAP • ACTIVE TRACKING BANNER WITH REAL METRICS & TRAVEL MODE
+            // 3. COMPACT LIVE SAFE MAP · ACTIVE TRACKING FLOATING BANNER
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = Color(0xF2081C2B),
                 border = BorderStroke(1.dp, Color(0xFF143B52)),
-                shadowElevation = 8.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Left Target/Navigation Icon
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (isNavigatingMode) Color(0x3038BDF8) else Color(0x2022C55E)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            // Target / Navigation Icon
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isNavigatingMode) Color(0x3038BDF8) else Color(0x2022C55E)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isNavigatingMode) Icons.Default.NearMe else Icons.Default.GpsFixed,
-                                    contentDescription = null,
-                                    tint = if (isNavigatingMode) Color(0xFF38BDF8) else Color(0xFF22C55E),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                        Icon(
+                            imageVector = if (isNavigatingMode) Icons.Default.NearMe else Icons.Default.GpsFixed,
+                            contentDescription = null,
+                            tint = if (isNavigatingMode) Color(0xFF38BDF8) else Color(0xFF22C55E),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
 
-                            Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = if (isNavigatingMode) "Active Navigation Guidance" else "Live Safe Map • Active Tracking",
-                                        color = Color.White,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                    // Center Content Area: Title + Short Concise Status Line
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isNavigatingMode) "Active Navigation" else "Live Safe Map · Active Tracking",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
 
-                                    currentLocation?.accuracy?.let { acc ->
-                                        if (acc in 1f..35f) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(Color(0x2822C55E))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                            ) {
-                                                Text("GPS ±${acc.toInt()}m", color = Color(0xFF22C55E), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
+                            currentLocation?.accuracy?.let { acc ->
+                                if (acc in 1f..35f) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(0x2822C55E))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    ) {
+                                        Text("GPS ±${acc.toInt()}m", color = Color(0xFF22C55E), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                                     }
-                                }
-
-                                Spacer(modifier = Modifier.height(2.dp))
-
-                                if (isCalculatingRoute) {
-                                    Text(
-                                        text = "Calculating real road path...",
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = 11.5.sp
-                                    )
-                                } else if (selectedPlace != null) {
-                                    val distStr = RoutingService.formatDistance(routeDistanceMeters)
-                                    val timeStr = RoutingService.formatDuration(routeDurationSeconds)
-                                    val arrivalStr = RoutingService.formatArrivalTime(routeDurationSeconds, context)
-                                    val modeLabel = if (travelMode == "driving") "drive" else "walk"
-
-                                    val line = if (isRoadRouteAvailable) {
-                                        "Optimal: ${selectedPlace!!.name} • $distStr (~$timeStr $modeLabel) • $arrivalStr"
-                                    } else {
-                                        "Proximity: ${selectedPlace!!.name} • ~$distStr (direct) • Road Route N/A"
-                                    }
-
-                                    Text(
-                                        text = line,
-                                        color = if (isRoadRouteAvailable) Color(0xFF34D399) else Color(0xFFFBBF24),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                } else {
-                                    Text(
-                                        text = "GPS Connected • ${filteredPlaces.size} safe havens in 3km",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 11.sp
-                                    )
                                 }
                             }
                         }
 
-                        // Right: Navigate / Action Button
+                        Spacer(modifier = Modifier.height(1.dp))
+
+                        if (isCalculatingRoute) {
+                            Text(
+                                text = "Calculating road path...",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 10.5.sp,
+                                maxLines = 1
+                            )
+                        } else if (selectedPlace != null) {
+                            val distStr = RoutingService.formatDistance(routeDistanceMeters)
+                            val timeStr = RoutingService.formatDuration(routeDurationSeconds)
+                            val arrivalStr = RoutingService.formatArrivalTime(routeDurationSeconds, context)
+                            val modeLabel = if (travelMode == "driving") "drive" else "walk"
+
+                            val line = if (isRoadRouteAvailable) {
+                                "${selectedPlace!!.name} · $distStr (~$timeStr $modeLabel) · $arrivalStr"
+                            } else {
+                                "${selectedPlace!!.name} · ~$distStr direct proximity"
+                            }
+
+                            Text(
+                                text = line,
+                                color = if (isRoadRouteAvailable) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Text(
+                                text = "GPS Active · ${filteredPlaces.size} safe havens nearby",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Right Controls: Compact Mode Switch + Navigate Button
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // Travel Mode toggle (compact walk/drive icon button)
+                        Surface(
+                            onClick = {
+                                val newMode = if (travelMode == "foot") "driving" else "foot"
+                                travelMode = newMode
+                                selectedPlace?.let { computeRouteToPlace(it, newMode) }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF0F2638),
+                            border = BorderStroke(1.dp, Color(0xFF1B3D58))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (travelMode == "driving") Icons.Default.DirectionsCar else Icons.AutoMirrored.Filled.DirectionsWalk,
+                                    contentDescription = "Toggle Travel Mode",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = if (travelMode == "driving") "Drive" else "Walk",
+                                    color = Color.White,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Compact Navigate Button
                         Surface(
                             onClick = {
                                 selectedPlace?.let { onNavigateClicked(it) } ?: run {
                                     allNearbyPlaces.firstOrNull()?.let { onNavigateClicked(it) }
                                 }
                             },
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (isNavigatingMode) Color(0xFF0D9488) else Color(0xFF0077C2),
-                            modifier = Modifier.padding(start = 8.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isNavigatingMode) Color(0xFF0D9488) else Color(0xFF0077C2)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                             ) {
                                 Icon(
                                     imageVector = if (isNavigatingMode) Icons.AutoMirrored.Filled.OpenInNew else Icons.Default.NearMe,
                                     contentDescription = "Navigate",
                                     tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = if (isNavigatingMode) "Live Nav" else "Navigate",
                                     color = Color.White,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
-
-                    // Travel Mode Toggle Row: 🚶 Walk vs 🚗 Drive
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Walk Button
-                            Surface(
-                                onClick = {
-                                    travelMode = "foot"
-                                    selectedPlace?.let { computeRouteToPlace(it, "foot") }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (travelMode == "foot") Color(0xFF0288D1) else Color(0xFF0F2638),
-                                border = BorderStroke(1.dp, if (travelMode == "foot") Color(0xFF38BDF8) else Color(0xFF1B3D58))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Walk", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-
-                            // Drive Button
-                            Surface(
-                                onClick = {
-                                    travelMode = "driving"
-                                    selectedPlace?.let { computeRouteToPlace(it, "driving") }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (travelMode == "driving") Color(0xFF0288D1) else Color(0xFF0F2638),
-                                border = BorderStroke(1.dp, if (travelMode == "driving") Color(0xFF38BDF8) else Color(0xFF1B3D58))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.DirectionsCar, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Drive", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-
-                        // Exit navigation if active
-                        if (isNavigatingMode) {
-                            Text(
-                                text = "Exit Nav",
-                                color = Color(0xFFEF4444),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { isNavigatingMode = false }
-                            )
-                        } else if (selectedPlace?.isOfflineCached == true) {
-                            Text("Offline Cached Mode", color = Color(0xFFFBBF24), fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // 4. TWO HORIZONTAL ROWS OF CATEGORY FILTER CHIPS
-            // Row 1: All, Hospitals, Police & CISF, Malls, Safe Spots
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                categoryRow1.forEach { chip ->
-                    CategoryFilterChip(
-                        chip = chip,
-                        isSelected = selectedCategory == chip.id,
-                        onClick = { onSelectCategory(chip.id) }
-                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Row 2: Pharmacies, Public Places, Transport, ATM, Cafes
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // 4. ONE COMPACT HORIZONTALLY SCROLLABLE CATEGORY ROW
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp)
             ) {
-                categoryRow2.forEach { chip ->
+                items(allCategories) { chip ->
                     CategoryFilterChip(
                         chip = chip,
                         isSelected = selectedCategory == chip.id,
@@ -1195,15 +1157,17 @@ fun SafetyMapScreen(
 
         // =====================================================================
         // FLOATING MAP CONTROLS (RIGHT SIDE)
+        // Positioned cleanly in unobstructed map viewport below category row
         // =====================================================================
         Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 188.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Compass Button
+            // Compass Button (38dp)
             Surface(
                 onClick = {
                     mapInstance?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)
@@ -1212,8 +1176,8 @@ fun SafetyMapScreen(
                 shape = CircleShape,
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(42.dp)
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -1226,20 +1190,20 @@ fun SafetyMapScreen(
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(9.dp)
+                                .height(8.dp)
                                 .background(Color(0xFFFF304F), RoundedCornerShape(1.dp))
                         )
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(9.dp)
+                                .height(8.dp)
                                 .background(Color.White, RoundedCornerShape(1.dp))
                         )
                     }
                 }
             }
 
-            // Recenter GPS Button
+            // Recenter GPS Button (38dp)
             Surface(
                 onClick = {
                     val loc = currentLocation
@@ -1255,9 +1219,9 @@ fun SafetyMapScreen(
                 shape = CircleShape,
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 6.dp,
+                shadowElevation = 4.dp,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(38.dp)
                     .testTag("map_recenter_button")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1265,29 +1229,29 @@ fun SafetyMapScreen(
                         imageVector = Icons.Default.MyLocation,
                         contentDescription = "Recenter",
                         tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
             // Connected Zoom In / Zoom Out Container
             Surface(
-                shape = RoundedCornerShape(21.dp),
+                shape = RoundedCornerShape(19.dp),
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 6.dp,
-                modifier = Modifier.width(42.dp)
+                shadowElevation = 4.dp,
+                modifier = Modifier.width(38.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     IconButton(
                         onClick = { mapInstance?.animateCamera(CameraUpdateFactory.zoomIn(), 300) },
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Zoom In",
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
@@ -1300,19 +1264,19 @@ fun SafetyMapScreen(
 
                     IconButton(
                         onClick = { mapInstance?.animateCamera(CameraUpdateFactory.zoomOut(), 300) },
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Remove,
                             contentDescription = "Zoom Out",
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            // Map Layer Toggle Button
+            // Map Layer Toggle Button (38dp)
             Surface(
                 onClick = {
                     Toast.makeText(context, "Tactical Liberty Style Loaded", Toast.LENGTH_SHORT).show()
@@ -1320,15 +1284,15 @@ fun SafetyMapScreen(
                 shape = CircleShape,
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(42.dp)
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = "Layers",
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -1336,6 +1300,7 @@ fun SafetyMapScreen(
 
         // =====================================================================
         // STREET VIEW / QUICK PREVIEW (BOTTOM-LEFT)
+        // Positioned safely in visible map area above bottom cards
         // =====================================================================
         Surface(
             onClick = {
@@ -1349,29 +1314,29 @@ fun SafetyMapScreen(
                     }
                 }
             },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             color = Color(0xEC091F30),
             border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-            shadowElevation = 8.dp,
+            shadowElevation = 6.dp,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 14.dp, bottom = 196.dp)
+                .padding(start = 12.dp, bottom = if (selectedPlace != null) 188.dp else 90.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                     contentDescription = "Street View",
                     tint = Color(0xFF38BDF8),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = "Street View",
                     color = Color.White,
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

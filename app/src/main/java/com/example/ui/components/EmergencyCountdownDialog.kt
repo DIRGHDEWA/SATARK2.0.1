@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Emergency
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.People
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -42,6 +44,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,14 +74,17 @@ fun EmergencyCountdownDialog(
     onCancel: () -> Unit,
     onDispatchNow: () -> Unit
 ) {
-    // Total countdown basis (usually 5 seconds)
-    val totalSeconds = 5f
+    // Total countdown basis (defaults to 5 or higher based on settings)
+    val totalSeconds = remember(secondsRemaining) { maxOf(5, secondsRemaining).toFloat() }
     val progressFraction = (secondsRemaining.toFloat() / totalSeconds).coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
         animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "countdown_progress"
     )
+
+    // Debounce state to prevent duplicate immediate dispatches
+    var isDispatchTriggered by remember { mutableStateOf(false) }
 
     // Infinite spinner rotation for the small card status rings
     val infiniteTransition = rememberInfiniteTransition(label = "status_spin")
@@ -102,14 +110,15 @@ fun EmergencyCountdownDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("emergency_countdown_dialog"),
-            color = Color(0xFF040E17) // Dark navy theme matching Reference Image 1
+            color = Color(0xFF040E17) // Dark cinematic navy theme matching Reference Image 1
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -119,7 +128,7 @@ fun EmergencyCountdownDialog(
                 // -------------------------------------------------------------
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 12.dp)
+                    modifier = Modifier.padding(top = 4.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -128,26 +137,26 @@ fun EmergencyCountdownDialog(
                         Image(
                             painter = painterResource(id = R.drawable.satark_logo),
                             contentDescription = "SATARK Logo",
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(32.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Row {
                             Text(
                                 text = "SAT",
                                 color = Color.White,
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Text(
                                 text = "ARK",
                                 color = Color(0xFF38BDF8),
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Black
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -163,19 +172,20 @@ fun EmergencyCountdownDialog(
                         Text(
                             text = "PROTECTION ACTIVE",
                             color = Color(0xFF94A3B8),
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp
+                            letterSpacing = 1.8.sp
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // -------------------------------------------------------------
                 // EMERGENCY PILL + HEADINGS
                 // -------------------------------------------------------------
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 8.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     // EMERGENCY SOS Pill
                     Box(
@@ -183,7 +193,7 @@ fun EmergencyCountdownDialog(
                             .clip(RoundedCornerShape(30.dp))
                             .background(Color(0x28FF2A4D))
                             .border(BorderStroke(1.dp, Color(0xFF8B1D2C)), RoundedCornerShape(30.dp))
-                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
@@ -192,53 +202,55 @@ fun EmergencyCountdownDialog(
                                 imageVector = Icons.Default.Emergency,
                                 contentDescription = "Emergency Alarm",
                                 tint = Color(0xFFFF304F),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "EMERGENCY SOS",
                                 color = Color(0xFFFF304F),
-                                fontSize = 12.5.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.2.sp
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
                         text = "Sending SOS Alert",
                         color = Color.White,
-                        fontSize = 28.sp,
+                        fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
                         text = if (triggerMethod.isNotBlank()) triggerMethod else "In-app dashboard SOS",
                         color = Color(0xFF8E9CA8),
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
                 // -------------------------------------------------------------
-                // CIRCULAR COUNTDOWN TIMER WITH GLOW & ARC
+                // CIRCULAR COUNTDOWN TIMER WITH GLOW & ARC (180dp Proportional)
                 // -------------------------------------------------------------
                 Box(
                     modifier = Modifier
-                        .size(210.dp)
-                        .padding(8.dp),
+                        .size(180.dp)
+                        .padding(4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     // Subtle background radial glow
                     Box(
                         modifier = Modifier
-                            .size(200.dp)
+                            .size(170.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -253,9 +265,9 @@ fun EmergencyCountdownDialog(
 
                     // Arc canvas
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokeWidthPx = 7.dp.toPx()
-                        val glowWidthPx = 15.dp.toPx()
-                        val arcPadding = 12.dp.toPx()
+                        val strokeWidthPx = 6.5.dp.toPx()
+                        val glowWidthPx = 14.dp.toPx()
+                        val arcPadding = 10.dp.toPx()
                         val diameter = size.minDimension - arcPadding * 2
                         val arcTopLeft = Offset(
                             (size.width - diameter) / 2,
@@ -308,26 +320,28 @@ fun EmergencyCountdownDialog(
                         Text(
                             text = "$secondsRemaining",
                             color = Color.White,
-                            fontSize = 68.sp,
+                            fontSize = 58.sp,
                             fontWeight = FontWeight.Black,
-                            lineHeight = 70.sp
+                            lineHeight = 60.sp
                         )
                         Text(
                             text = "SECONDS",
                             color = Color(0xFFCBD5E1),
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp
+                            letterSpacing = 2.5.sp
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // -------------------------------------------------------------
                 // SEGMENTED PROGRESS STATUS CARDS
                 // -------------------------------------------------------------
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StatusCard(
                         icon = Icons.Default.LocationOn,
@@ -346,14 +360,16 @@ fun EmergencyCountdownDialog(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+
                 // -------------------------------------------------------------
                 // ACTION BUTTONS: CANCEL ALERT & SEND SOS NOW
                 // -------------------------------------------------------------
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Large White Button: I'M SAFE · CANCEL ALERT
                     Button(
@@ -362,10 +378,10 @@ fun EmergencyCountdownDialog(
                             containerColor = Color.White,
                             contentColor = Color(0xFFDC2626)
                         ),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(26.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(52.dp)
                             .testTag("cancel_sos_button")
                     ) {
                         Row(
@@ -376,13 +392,13 @@ fun EmergencyCountdownDialog(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Cancel Alert",
                                 tint = Color(0xFFDC2626),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "I'M SAFE · CANCEL ALERT",
                                 color = Color(0xFFDC2626),
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 0.5.sp
                             )
@@ -391,16 +407,21 @@ fun EmergencyCountdownDialog(
 
                     // Red Outlined Button: SEND SOS NOW
                     OutlinedButton(
-                        onClick = onDispatchNow,
+                        onClick = {
+                            if (!isDispatchTriggered) {
+                                isDispatchTriggered = true
+                                onDispatchNow()
+                            }
+                        },
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = Color.Transparent,
                             contentColor = Color(0xFFFF304F)
                         ),
                         border = BorderStroke(1.5.dp, Color(0xFFFF304F)),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(26.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(48.dp)
                             .testTag("dispatch_now_button")
                     ) {
                         Row(
@@ -411,13 +432,13 @@ fun EmergencyCountdownDialog(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = "Send SOS Now",
                                 tint = Color(0xFFFF304F),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "SEND SOS NOW",
                                 color = Color(0xFFFF304F),
-                                fontSize = 14.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             )
