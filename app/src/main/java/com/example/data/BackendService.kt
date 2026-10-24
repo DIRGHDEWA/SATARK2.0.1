@@ -11,7 +11,7 @@ import java.net.URL
 object BackendService {
 
     // REPLACE with your PC's Wi-Fi IPv4 address from ipconfig
-    private const val BASE_URL = "http://192.168.1.33:5000"
+    private const val BASE_URL = "http://192.168.1.2:5000"
 
     suspend fun registerUser(
         name: String,
