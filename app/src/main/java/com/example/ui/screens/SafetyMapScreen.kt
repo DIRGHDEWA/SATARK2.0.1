@@ -731,15 +731,15 @@ fun SafetyMapScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
                 .align(Alignment.TopCenter)
         ) {
 
-            // 1. BRANDING HEADER (Logo + Title + SOS Pill + Notifications)
+            // 1. COMPACT BRANDING HEADER (Logo + Title + SOS Pill + Notifications)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -748,29 +748,21 @@ fun SafetyMapScreen(
                     Image(
                         painter = painterResource(id = R.drawable.satark_logo),
                         contentDescription = "SATARK Logo",
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(28.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Row {
-                            Text(
-                                text = "SAT",
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                            Text(
-                                text = "ARK",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Row {
                         Text(
-                            text = "You Are Safer With Awareness",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Medium
+                            text = "SAT",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = "ARK",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black
                         )
                     }
                 }
@@ -778,32 +770,32 @@ fun SafetyMapScreen(
                 // Right Emergency SOS & Notification Bell
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         onClick = {
                             viewModel.triggerEmergencySos("Safety Map SOS Button")
                         },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color(0xFFE53935),
-                        shadowElevation = 6.dp,
+                        shadowElevation = 4.dp,
                         modifier = Modifier.testTag("map_header_sos_button")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Emergency,
                                 contentDescription = "SOS",
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(13.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "SOS",
                                 color = Color.White,
-                                fontSize = 13.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 0.5.sp
                             )
@@ -817,25 +809,25 @@ fun SafetyMapScreen(
                         shape = CircleShape,
                         color = Color(0xFF0F2638),
                         border = BorderStroke(1.dp, Color(0xFF1E3A52)),
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.NotificationsNone,
                                 contentDescription = "Notifications",
                                 tint = Color.White,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
                 }
             }
 
-            // 1B. LOCATION STATUS / WARNING BANNERS
+            // 1B. LOCATION STATUS / WARNING BANNERS (Compact)
             if (!hasLocationPermission) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = Color(0xEB3B1D1D),
                     border = BorderStroke(1.dp, Color(0xFFEF4444)),
                     modifier = Modifier
@@ -847,23 +839,23 @@ fun SafetyMapScreen(
                         }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.LocationOff, null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.Default.LocationOff, null, tint = Color(0xFFEF4444), modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Location permission needed for safe navigation. Tap to allow.",
                             color = Color.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             } else if (!isGpsEnabled) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = Color(0xEB3B2A10),
                     border = BorderStroke(1.dp, Color(0xFFF59E0B)),
                     modifier = Modifier
@@ -875,47 +867,47 @@ fun SafetyMapScreen(
                         }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Warning, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.Default.Warning, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Device GPS is off. Tap to turn on Location Services.",
                             color = Color.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 2. COMPACT ROUNDED SEARCH BAR (Single-line, non-wrapping)
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color(0xEC091F30),
                 border = BorderStroke(1.dp, Color(0xFF1B3D58)),
-                shadowElevation = 4.dp,
+                shadowElevation = 3.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .height(36.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Search",
                         tint = Color(0xFF94A3B8),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     Box(
                         modifier = Modifier.weight(1f),
@@ -923,9 +915,9 @@ fun SafetyMapScreen(
                     ) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "Search nearby places...",
+                                text = "Search nearby safe places...",
                                 color = Color(0xFF64748B),
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -936,7 +928,7 @@ fun SafetyMapScreen(
                             singleLine = true,
                             textStyle = TextStyle(
                                 color = Color.White,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             ),
                             cursorBrush = SolidColor(Color(0xFF38BDF8)),
@@ -949,40 +941,40 @@ fun SafetyMapScreen(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
                             onClick = { searchQuery = "" },
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear",
                                 tint = Color(0xFF94A3B8),
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 3. COMPACT LIVE SAFE MAP · ACTIVE TRACKING FLOATING BANNER
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = Color(0xF2081C2B),
                 border = BorderStroke(1.dp, Color(0xFF143B52)),
-                shadowElevation = 6.dp,
+                shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Left Target/Navigation Icon
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(if (isNavigatingMode) Color(0x3038BDF8) else Color(0x2022C55E)),
                         contentAlignment = Alignment.Center
@@ -991,23 +983,23 @@ fun SafetyMapScreen(
                             imageVector = if (isNavigatingMode) Icons.Default.NearMe else Icons.Default.GpsFixed,
                             contentDescription = null,
                             tint = if (isNavigatingMode) Color(0xFF38BDF8) else Color(0xFF22C55E),
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     // Center Content Area: Title + Short Concise Status Line
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 6.dp)
+                            .padding(end = 4.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (isNavigatingMode) "Active Navigation" else "Live Safe Map · Active Tracking",
+                                text = if (isNavigatingMode) "Navigation" else "Live Safe Map",
                                 color = Color.White,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1015,44 +1007,41 @@ fun SafetyMapScreen(
 
                             currentLocation?.accuracy?.let { acc ->
                                 if (acc in 1f..35f) {
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(3.dp))
                                             .background(Color(0x2822C55E))
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                            .padding(horizontal = 3.dp, vertical = 0.5.dp)
                                     ) {
-                                        Text("GPS ±${acc.toInt()}m", color = Color(0xFF22C55E), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("±${acc.toInt()}m", color = Color(0xFF22C55E), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(1.dp))
-
                         if (isCalculatingRoute) {
                             Text(
-                                text = "Calculating road path...",
+                                text = "Calculating road route...",
                                 color = Color(0xFF38BDF8),
-                                fontSize = 10.5.sp,
+                                fontSize = 9.5.sp,
                                 maxLines = 1
                             )
                         } else if (selectedPlace != null) {
                             val distStr = RoutingService.formatDistance(routeDistanceMeters)
                             val timeStr = RoutingService.formatDuration(routeDurationSeconds)
-                            val arrivalStr = RoutingService.formatArrivalTime(routeDurationSeconds, context)
                             val modeLabel = if (travelMode == "driving") "drive" else "walk"
 
                             val line = if (isRoadRouteAvailable) {
-                                "${selectedPlace!!.name} · $distStr (~$timeStr $modeLabel) · $arrivalStr"
+                                "${selectedPlace!!.name} · $distStr ($timeStr $modeLabel)"
                             } else {
-                                "${selectedPlace!!.name} · ~$distStr direct proximity"
+                                "${selectedPlace!!.name} · ~$distStr direct"
                             }
 
                             Text(
                                 text = line,
                                 color = if (isRoadRouteAvailable) Color(0xFF34D399) else Color(0xFFFBBF24),
-                                fontSize = 10.5.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1061,7 +1050,7 @@ fun SafetyMapScreen(
                             Text(
                                 text = "GPS Active · ${filteredPlaces.size} safe havens nearby",
                                 color = Color(0xFF94A3B8),
-                                fontSize = 10.5.sp,
+                                fontSize = 9.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1080,25 +1069,25 @@ fun SafetyMapScreen(
                                 travelMode = newMode
                                 selectedPlace?.let { computeRouteToPlace(it, newMode) }
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = Color(0xFF0F2638),
                             border = BorderStroke(1.dp, Color(0xFF1B3D58))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = if (travelMode == "driving") Icons.Default.DirectionsCar else Icons.AutoMirrored.Filled.DirectionsWalk,
                                     contentDescription = "Toggle Travel Mode",
                                     tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(11.dp)
                                 )
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Spacer(modifier = Modifier.width(2.dp))
                                 Text(
                                     text = if (travelMode == "driving") "Drive" else "Walk",
                                     color = Color.White,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1111,24 +1100,24 @@ fun SafetyMapScreen(
                                     allNearbyPlaces.firstOrNull()?.let { onNavigateClicked(it) }
                                 }
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (isNavigatingMode) Color(0xFF0D9488) else Color(0xFF0077C2)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Icon(
                                     imageVector = if (isNavigatingMode) Icons.AutoMirrored.Filled.OpenInNew else Icons.Default.NearMe,
                                     contentDescription = "Navigate",
                                     tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
-                                    text = if (isNavigatingMode) "Live Nav" else "Navigate",
+                                    text = if (isNavigatingMode) "Live Nav" else "Nav",
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1137,12 +1126,12 @@ fun SafetyMapScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 4. ONE COMPACT HORIZONTALLY SCROLLABLE CATEGORY ROW
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp)
             ) {
                 items(allCategories) { chip ->
@@ -1163,7 +1152,7 @@ fun SafetyMapScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 188.dp, end = 12.dp),
+                .padding(top = 135.dp, end = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1562,29 +1551,29 @@ private fun CategoryFilterChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = if (isSelected) Color(0xFF0077C2) else Color(0xEC091F30),
         border = BorderStroke(
             1.dp,
             if (isSelected) Color(0xFF38BDF8) else Color(0xFF1B3D58)
         ),
-        shadowElevation = 4.dp
+        shadowElevation = 3.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = chip.icon,
                 contentDescription = null,
                 tint = if (isSelected) Color.White else chip.iconTint,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = chip.label,
                 color = if (isSelected) Color.White else Color(0xFFCBD5E1),
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             )
         }

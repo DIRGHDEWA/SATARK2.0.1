@@ -42,7 +42,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.example.R
 
 @Composable
@@ -106,22 +114,34 @@ fun EmergencyCountdownDialog(
             usePlatformDefaultWidth = false
         )
     ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.let { win ->
+                WindowCompat.setDecorFitsSystemWindows(win, false)
+            }
+        }
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomMargin = maxOf(navBarBottom, 28.dp) + 8.dp
+
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("emergency_countdown_dialog"),
             color = Color(0xFF040E17) // Dark cinematic navy theme matching Reference Image 1
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+            Box(
+                modifier = Modifier.fillMaxSize()
             ) {
+                // Scrollable Upper Content
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 10.dp)
+                        .padding(bottom = 152.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
 
                 // -------------------------------------------------------------
                 // TOP BRANDING: SATARK + PROTECTION ACTIVE
@@ -360,15 +380,27 @@ fun EmergencyCountdownDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                }
 
                 // -------------------------------------------------------------
-                // ACTION BUTTONS: CANCEL ALERT & SEND SOS NOW
+                // PINNED ACTION BUTTONS: CANCEL ALERT & SEND SOS NOW
+                // Guaranteed clearance from system navigation bars / gesture nav
                 // -------------------------------------------------------------
                 Column(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color(0xEA040E17),
+                                    Color(0xFF040E17)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 10.dp, bottom = bottomMargin),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Large White Button: I'M SAFE · CANCEL ALERT
@@ -381,7 +413,7 @@ fun EmergencyCountdownDialog(
                         shape = RoundedCornerShape(26.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(50.dp)
                             .testTag("cancel_sos_button")
                     ) {
                         Row(
@@ -421,7 +453,7 @@ fun EmergencyCountdownDialog(
                         shape = RoundedCornerShape(26.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(46.dp)
                             .testTag("dispatch_now_button")
                     ) {
                         Row(
